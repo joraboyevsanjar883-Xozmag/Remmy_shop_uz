@@ -1,0 +1,21 @@
+project_id = "remmy-shop"
+
+# Funksiyalar Telegram initData / admin tokenini o'zi tekshiradi,
+# shuning uchun Supabase JWT tekshiruvi o'chirilgan.
+[functions.create-order]
+verify_jwt = false
+
+[functions.my-orders]
+verify_jwt = false
+
+[functions.order-status]
+verify_jwt = false
+
+[functions.bot-webhook]
+verify_jwt = false
+
+[functions.profile]
+verify_jwt = false
+
+[functions.broadcast]
+verify_jwt = false

@@ -1,0 +1,9 @@
+{
+  "name": "remmy-shop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remmy Shop — Telegram Mini App do'koni (bolalar kiyimlari)",
+  "scripts": {
+    "start": "npx --yes serve -l 3000 ."
+  }
+}
