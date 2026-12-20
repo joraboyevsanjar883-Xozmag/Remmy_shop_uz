@@ -441,6 +441,9 @@
   async function start() {
     const { data } = await sb.auth.getSession();
     S.session = data.session;
+    if (window.location.hash.includes("type=recovery") && S.session) {
+      return showPasswordReset();
+    }
     if (!S.session) return showLogin();
     const { data: adm } = await sb.from("admins").select("user_id").eq("user_id", S.session.user.id).maybeSingle();
     if (!adm) {
@@ -467,6 +470,33 @@
       const { error } = await sb.auth.signInWithPassword({ email: $("le").value.trim(), password: $("lp").value });
       if (error) { $("lerr").textContent = "Email yoki parol noto'g'ri"; $("lerr").classList.remove("hidden"); return; }
       start();
+    };
+  }
+  function showPasswordReset() {
+    root.innerHTML = `<div class="auth"><form class="auth-card" id="rf">
+      <div class="logo"><img class="mk" src="assets/remmy-logo.png" alt="Remmy Shop"><div>${esc(SHOP)}<small>Admin panel</small></div></div>
+      <h1>Yangi parol</h1><p>Admin akkaunt uchun yangi kuchli parolni kiriting</p>
+      <label class="lb">Yangi parol</label><input class="inp" id="rp" type="password" required minlength="6" autocomplete="new-password">
+      <label class="lb">Parolni takrorlang</label><input class="inp" id="rp2" type="password" required minlength="6" autocomplete="new-password">
+      <div class="err hidden" id="rerr"></div>
+      <button class="btn pri" style="width:100%;height:46px;margin-top:18px">Parolni saqlash</button></form></div>`;
+    $("rf").onsubmit = async (e) => {
+      e.preventDefault();
+      const password = $("rp").value;
+      if (password !== $("rp2").value) {
+        $("rerr").textContent = "Parollar bir xil emas";
+        $("rerr").classList.remove("hidden");
+        return;
+      }
+      const { error } = await sb.auth.updateUser({ password });
+      if (error) {
+        $("rerr").textContent = "Parol o'zgartirilmadi";
+        $("rerr").classList.remove("hidden");
+        return;
+      }
+      history.replaceState(null, "", location.pathname);
+      await sb.auth.signOut();
+      location.reload();
     };
   }
   async function logout() { await sb.auth.signOut(); location.reload(); }
