@@ -40,7 +40,7 @@ Telegram ichida ishlaydigan bolalar kiyimlari do‘koni. Mijozlar katalogni ko�
 7. GitHub Pages’ni `main` branch’ning root papkasidan yoqing. Admin panel `admin.html` manzilida ochiladi.
 8. Supabase Auth’da admin foydalanuvchisi yarating va uning user ID’sini `public.admins` jadvaliga faqat SQL Editor orqali qo‘shing.
 
-Baza ilgari o‘rnatilgan bo‘lsa, `schema.sql` o‘rniga `supabase/migrations/` ichidan hali ishlatilmagan fayllarni tartib bilan ishga tushiring (oxirgisi `010_reopen_stock.sql`).
+Baza ilgari o‘rnatilgan bo‘lsa, `schema.sql` o‘rniga `supabase/migrations/` ichidan hali ishlatilmagan fayllarni tartib bilan ishga tushiring (oxirgisi `011_order_item_photo.sql`).
 
 ## Mahsulotlarni kiritish
 
