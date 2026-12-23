@@ -380,12 +380,12 @@
   const SHOP = CFG.SHOP_NAME || "Remmy Shop";
 
   // ---------- Tema ----------
-  const theme = (() => { try { return localStorage.getItem("xt_admin_theme"); } catch { return null; } })()
+  const theme = (() => { try { return localStorage.getItem("remmy_admin_theme"); } catch { return null; } })()
     || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   document.documentElement.dataset.theme = theme;
   function toggleTheme() {
     const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = t; try { localStorage.setItem("xt_admin_theme", t); } catch {}
+    document.documentElement.dataset.theme = t; try { localStorage.setItem("remmy_admin_theme", t); } catch {}
     render();
   }
 
@@ -431,6 +431,8 @@
     root.innerHTML = `<div class="auth"><div class="auth-card"><h1>Sozlama kerak</h1><p>config.js faylida SUPABASE_URL va SUPABASE_ANON_KEY to'ldirilmagan.</p></div></div>`;
     return;
   }
+  // Supabase manzildagi #...type=recovery qismini o'qib, darhol o'chiradi — shuning uchun oldindan eslab qolamiz
+  const RECOVERY = window.location.hash.includes("type=recovery");
   const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
   const S = { page: "dash", period: 7, cats: [], products: [], orders: [], customers: [], banners: [], has: { images: true, banners: true, settings: true, cost: true, finance: true, variants: true, broadcasts: true }, set: {}, expenses: [], variants: [],
     broadcasts: [], bc: { text_uz: "", text_ru: "", text_en: "", image_url: "", file: null, with_button: true, langs: ["uz", "ru", "en"], tab: "uz", draftId: null },
@@ -441,7 +443,7 @@
   async function start() {
     const { data } = await sb.auth.getSession();
     S.session = data.session;
-    if (window.location.hash.includes("type=recovery") && S.session) {
+    if (RECOVERY && S.session) {
       return showPasswordReset();
     }
     if (!S.session) return showLogin();
@@ -735,14 +737,19 @@
       const r = await fetch(`${CFG.SUPABASE_URL}/functions/v1/order-status`, { method: "POST",
         headers: { "Content-Type": "application/json", apikey: CFG.SUPABASE_ANON_KEY, Authorization: `Bearer ${CFG.SUPABASE_ANON_KEY}`, "x-user-token": s.session.access_token },
         body: JSON.stringify({ order_id: id, status }) });
+      if (r.status === 409) { o.status = prev; render(true); return toast((await r.json()).error); }
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "xato");
       toast(`#${id}: ${STATUS[status]} · mijozga xabar yuborildi`);
     } catch (e) {
       const { error } = await sb.from("orders").update({ status }).eq("id", id);
-      if (error) { o.status = prev; render(true); return toast("Saqlab bo'lmadi: " + error.message); }
+      if (error) { o.status = prev; render(true); return toast(error.message.startsWith("OUT_OF_STOCK:") ? "Qayta ochib bo'lmaydi, omborda yetarli emas: " + error.message.slice(13) : "Saqlab bo'lmadi: " + error.message); }
       toast(`#${id}: ${STATUS[status]} (mijozga xabar ketmadi)`);
     }
-    if (status === "cancelled" || prev === "cancelled") { const { data } = await sb.from("products").select("*").order("id", { ascending: false }); if (data) S.products = data; }
+    if (status === "cancelled" || prev === "cancelled") {
+      const [p, v] = await Promise.all([sb.from("products").select("*").order("id", { ascending: false }), sb.from("product_variants").select("*").order("sort").order("id")]);
+      if (p.data) S.products = p.data; if (v.data) S.variants = v.data;
+      render(true);
+    }
   }
 
   // ---- buyurtmalarni o'chirish ----
@@ -862,8 +869,9 @@
 
   const varsOf = (pid) => S.variants.filter((v) => v.product_id === pid);
   const VLABELS = [["O'lcham", "Размер", "Size"], ["Rang", "Цвет", "Color"], ["Yosh", "Возраст", "Age"], ["Mavsum", "Сезон", "Season"],
-    ["Hid", "Аромат", "Scent"], ["Hajm", "Объём", "Volume"],
-    ["Tarkibi", "Состав", "Composition"], ["Turi", "Вид", "Type"], ["Og'irligi", "Вес", "Weight"]];
+    ["Turi", "Вид", "Type"]];
+  // Bolalar kiyimi o'lchamlari (bo'y, sm) — bosilsa shu o'lcham variant bo'lib qo'shiladi
+  const SIZES = ["56", "62", "68", "74", "80", "86", "92", "98", "104", "110", "116", "122", "128", "134", "140", "146", "152", "158", "164"];
   function varStockSum(pid) { const vs = varsOf(pid).filter((v) => v.is_active); return vs.some((v) => v.stock == null) ? null : vs.reduce((t, v) => t + v.stock, 0); }
   function marginHint(price, cost) {
     price = Number(price); cost = cost == null || cost === "" ? null : Number(cost);
@@ -898,7 +906,7 @@
             ? `<input class="inp" id="fStock" value="" placeholder="turlar bo'yicha ↓" disabled>`
             : `<input class="inp" id="fStock" inputmode="numeric" value="${pp.stock ?? ""}" placeholder="∞ cheklanmagan">`}</div>
           <div><label class="lb">O'lchov birligi</label><input class="inp" id="fUnit" list="units" value="${esc(pp.unit || "dona")}">
-            <datalist id="units"><option>dona</option><option>to'plam</option><option>paket</option><option>kg</option><option>metr</option><option>litr</option><option>quti</option></datalist></div>
+            <datalist id="units"><option>dona</option><option>to'plam</option><option>paket</option><option>juft</option><option>quti</option></datalist></div>
         </div>
         <label class="lb">Kategoriya</label>
         <select class="inp" id="fCat"><option value="">—</option>${S.cats.map((c) => `<option value="${c.id}" ${c.id === pp.category_id ? "selected" : ""}>${esc(c.icon || "")} ${esc(c.name)}</option>`).join("")}</select>
@@ -908,15 +916,17 @@
         <div class="err hidden" id="dErr"></div>`;
     };
     const varSection = () => {
-      if (!S.has.variants) return `<div class="notice" style="margin-top:14px">Mahsulot turlari (rang, hid...) uchun <code>007_variants.sql</code> ni ishga tushiring.</div>`;
+      if (!S.has.variants) return `<div class="notice" style="margin-top:14px">Mahsulot turlari (o'lcham, rang...) uchun <code>007_variants.sql</code> ni ishga tushiring.</div>`;
       const pp = st.p;
       return `<div class="vsec">
         <div class="vhead"><div><b>O‘lcham va rang variantlari</b> <span class="muted">— har bir variantning alohida qoldig‘i</span></div>
           <button type="button" class="btn sm" data-vadd>${I.plus}Tur qo'shish</button></div>
+        <label class="lb" style="margin-top:6px">O'lchamni tez qo'shish (bo'y, sm)</label>
+        <div class="chips" style="flex-wrap:wrap;overflow:visible;margin-bottom:8px">${SIZES.map((z) => `<button type="button" class="chip ${st.vars.some((v) => v.name === z) ? "active" : ""}" data-vsize="${z}">${z}</button>`).join("")}</div>
         ${st.vars.length ? `
           <label class="lb" style="margin-top:6px">Tur nomi (mijozga «${esc(pp.variant_label || "Turi")}: …» ko'rinishida chiqadi)</label>
           <div class="chips" style="flex-wrap:wrap;overflow:visible;margin-bottom:8px">${VLABELS.map(([u]) => `<button type="button" class="chip ${pp.variant_label === u ? "active" : ""}" data-vlabel="${esc(u)}">${esc(u)}</button>`).join("")}</div>
-          <div class="grid3"><input class="inp" id="vlUz" value="${esc(pp.variant_label || "")}" placeholder="🇺🇿 Rang"><input class="inp" id="vlRu" value="${esc(pp.variant_label_ru || "")}" placeholder="🇷🇺 Цвет"><input class="inp" id="vlEn" value="${esc(pp.variant_label_en || "")}" placeholder="🇬🇧 Color"></div>
+          <div class="grid3"><input class="inp" id="vlUz" value="${esc(pp.variant_label || "")}" placeholder="🇺🇿 O'lcham"><input class="inp" id="vlRu" value="${esc(pp.variant_label_ru || "")}" placeholder="🇷🇺 Размер"><input class="inp" id="vlEn" value="${esc(pp.variant_label_en || "")}" placeholder="🇬🇧 Size"></div>
           <div class="vlist">${st.vars.map((v, i) => `<div class="vcard ${v.is_active === false ? "off" : ""}">
             <div class="vtop">
               <label class="vimg" title="Tur rasmi (ixtiyoriy)">${v._preview || v.image_url ? `<img src="${esc(v._preview || v.image_url)}">` : I.img}<input type="file" accept="image/*" data-vimg="${i}" hidden></label>
@@ -977,8 +987,12 @@
     d.addEventListener("click", async (e) => {
       let el;
       if ((el = e.target.closest("[data-ltab]"))) { readLang(); st.lang = el.dataset.ltab; rebody(); }
-      else if (e.target.closest("[data-vadd]")) { readLang(); if (!st.p.variant_label && !st.vars.length) { st.p.variant_label = "Rang"; st.p.variant_label_ru = "Цвет"; st.p.variant_label_en = "Color"; }
+      else if (e.target.closest("[data-vadd]")) { readLang(); if (!st.p.variant_label && !st.vars.length) [st.p.variant_label, st.p.variant_label_ru, st.p.variant_label_en] = VLABELS[0];
         st.vars.push({ name: "", is_active: true, stock: st.vars.length ? null : st.p.stock }); rebody(); const ins = d.querySelectorAll('[data-v$=".name"]'); ins[ins.length - 1].focus(); }
+      else if ((el = e.target.closest("[data-vsize]"))) { readLang(); const z = el.dataset.vsize;
+        if (st.vars.some((v) => v.name === z)) return toast(`${z} o'lchami allaqachon qo'shilgan`);
+        if (!st.p.variant_label && !st.vars.length) [st.p.variant_label, st.p.variant_label_ru, st.p.variant_label_en] = VLABELS[0];
+        st.vars.push({ name: z, is_active: true, stock: st.vars.length ? null : st.p.stock }); rebody(); }
       else if ((el = e.target.closest("[data-vdel]"))) { readLang(); const [v] = st.vars.splice(+el.dataset.vdel, 1); if (v && v.id) st.removed.push(v.id); rebody(); }
       else if ((el = e.target.closest("[data-vlabel]"))) { readLang(); const L = VLABELS.find((x) => x[0] === el.dataset.vlabel); [st.p.variant_label, st.p.variant_label_ru, st.p.variant_label_en] = L; rebody(); }
       else if ((el = e.target.closest("[data-vnocolor]"))) { readLang(); st.vars[+el.dataset.vnocolor].color = null; rebody(); }
@@ -1070,7 +1084,7 @@
         <button class="icon-btn" data-editcat="${c.id}">${I.edit}</button></div>`; }).join("")}</div>`
       : `<div class="card empty"><div class="e">🗂</div>Kategoriyalar yo'q</div>`;
   }
-  const EMOJIS = ["📦", "🍳", "🍵", "🧽", "🧴", "🧱", "🔧", "💡", "🚿", "🌿", "🏷️", "🛋️", "🧺", "🪣", "🔌", "🎁", "🧸", "🛁"];
+  const EMOJIS = ["📦", "🍼", "👶", "👗", "👚", "👕", "👖", "🩳", "🧢", "🧥", "🧦", "🧤", "🧣", "👟", "👞", "🎒", "🎀", "🧸", "🏷️", "🎁"];
   function catDrawer(c = {}) {
     let icon = c.icon || "📦";
     const d = drawer(c.id ? "Kategoriyani tahrirlash" : "Yangi kategoriya", `
@@ -1461,7 +1475,7 @@
       <div class="card"><h3>Yangi xabar</h3><div class="sub">Aksiya, yangi mahsulot yoki e'lon — bot orqali mijozlarga</div>
         <div class="ltabs" style="margin-top:0">${["uz", "ru", "en"].map((l) => `<button type="button" data-bctab="${l}" class="${tab === l ? "active" : ""}">${BC_LANG[l][0]} ${l.toUpperCase()}${b[`text_${l}`] ? '<span class="dot"></span>' : ""}</button>`).join("")}</div>
         <label class="lb">Matn (${BC_LANG[tab][1]})${tab === "uz" ? " *" : " — bo'sh qolsa o'zbekchasi yuboriladi"}</label>
-        <textarea class="inp" id="bcText" rows="7" placeholder="${tab === "uz" ? "Masalan: 🔥 Hafta oxiri aksiyasi! Barcha tozalash vositalariga −20%. Faqat shanba va yakshanba!" : esc(b.text_uz || "")}">${esc(b[`text_${tab}`] || "")}</textarea>
+        <textarea class="inp" id="bcText" rows="7" placeholder="${tab === "uz" ? "Masalan: 🔥 Hafta oxiri aksiyasi! Barcha qishki kurtkalarga −20%. Faqat shanba va yakshanba!" : esc(b.text_uz || "")}">${esc(b[`text_${tab}`] || "")}</textarea>
         <div class="muted" style="text-align:right" id="bcCount">${(b[`text_${tab}`] || "").length} / ${bcLimit()}</div>
         <label class="lb">Rasm (ixtiyoriy)</label>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">

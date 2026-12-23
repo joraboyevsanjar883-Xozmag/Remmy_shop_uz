@@ -1,10 +1,10 @@
 -- =============================================================
--- 007: Mahsulot turlari (variantlar): rang, hid, hajm ...
+-- 007: Mahsulot turlari (variantlar): o'lcham, rang ...
 --      Har bir turning o'z qoldig'i, narxi, tan narxi, rasmi bo'ladi.
 -- 006_finance.sql dan KEYIN Run qiling.
 -- =============================================================
 
--- Tur nomi (masalan "Rang", "Hid", "Hajm")
+-- Tur nomi (masalan "O'lcham", "Rang")
 alter table public.products add column if not exists variant_label    text;
 alter table public.products add column if not exists variant_label_ru text;
 alter table public.products add column if not exists variant_label_en text;

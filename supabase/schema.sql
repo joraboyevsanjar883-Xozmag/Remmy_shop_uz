@@ -605,12 +605,12 @@ grant execute on function public.place_order(jsonb, jsonb, jsonb) to service_rol
 
 
 -- =============================================================
--- 007: Mahsulot turlari (variantlar): rang, hid, hajm ...
+-- 007: Mahsulot turlari (variantlar): o'lcham, rang ...
 --      Har bir turning o'z qoldig'i, narxi, tan narxi, rasmi bo'ladi.
 -- 006_finance.sql dan KEYIN Run qiling.
 -- =============================================================
 
--- Tur nomi (masalan "Rang", "Hid", "Hajm")
+-- Tur nomi (masalan "O'lcham", "Rang")
 alter table public.products add column if not exists variant_label    text;
 alter table public.products add column if not exists variant_label_ru text;
 alter table public.products add column if not exists variant_label_en text;
@@ -836,3 +836,99 @@ end $$;
 
 revoke all on function public.admin_delete_orders(bigint[], text[], timestamptz, boolean) from public, anon;
 grant execute on function public.admin_delete_orders(bigint[], text[], timestamptz, boolean) to authenticated;
+
+
+-- =============================================================
+-- 008: Xabar tarqatish (aksiya, yangi mahsulot) — bot orqali barcha mijozlarga
+-- 007_variants.sql dan KEYIN Run qiling.
+-- =============================================================
+
+-- Botni bloklagan mijozlar keyingi tarqatishlarda o'tkazib yuboriladi
+alter table public.customers add column if not exists blocked boolean not null default false;
+
+create table if not exists public.broadcasts (
+  id           bigserial primary key,
+  created_at   timestamptz default now(),
+  created_by   uuid,
+  text_uz      text not null,
+  text_ru      text,
+  text_en      text,
+  image_url    text,
+  with_button  boolean not null default true,
+  langs        text[],                          -- null = barcha tillar
+  status       text not null default 'draft' check (status in ('draft','sending','done','cancelled')),
+  total        int not null default 0,
+  sent         int not null default 0,
+  failed       int not null default 0,
+  blocked      int not null default 0,
+  last_tg_id   bigint not null default 0,       -- qayerda to'xtagani (davom ettirish uchun)
+  finished_at  timestamptz
+);
+
+alter table public.broadcasts enable row level security;
+drop policy if exists "admin broadcasts" on public.broadcasts;
+create policy "admin broadcasts" on public.broadcasts for all using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update, delete on public.broadcasts to authenticated;
+grant all on public.broadcasts to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+
+
+-- =============================================================
+-- 010: Bekor qilingan buyurtma qayta ochilsa, qoldiq yana ayriladi
+--      + boshlang'ich kategoriyalarning ruscha va inglizcha nomlari
+-- Supabase > SQL Editor da Run qiling. Qayta ishga tushirish xavfsiz.
+-- =============================================================
+
+create or replace function public.restock_on_cancel()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_row record;
+begin
+  -- faqat "bekor qilingan" holatiga o'tganda yoki undan chiqqanda qoldiq o'zgaradi
+  if (new.status = 'cancelled') = (old.status = 'cancelled') then
+    return new;
+  end if;
+
+  for v_row in
+    select variant_id, product_id, min(name) as name, sum(qty)::int as qty
+      from public.order_items
+     where order_id = new.id
+       and (variant_id is not null or (variant_name is null and product_id is not null))
+     group by variant_id, product_id
+     order by variant_id, product_id
+  loop
+    if new.status = 'cancelled' then
+      -- bekor qilindi: omborga qaytadi (stock null = cheklanmagan, null bo'lib qoladi)
+      if v_row.variant_id is not null then
+        update public.product_variants set stock = stock + v_row.qty where id = v_row.variant_id;
+      else
+        update public.products set stock = stock + v_row.qty where id = v_row.product_id;
+      end if;
+    else
+      -- qayta ochildi: ombordan yana ayriladi, yetmasa holat o'zgarmaydi
+      if v_row.variant_id is not null then
+        update public.product_variants set stock = stock - v_row.qty
+          where id = v_row.variant_id and (stock is null or stock >= v_row.qty);
+      else
+        update public.products set stock = stock - v_row.qty
+          where id = v_row.product_id and (stock is null or stock >= v_row.qty);
+      end if;
+      if not found then
+        raise exception 'OUT_OF_STOCK:%', v_row.name;
+      end if;
+    end if;
+  end loop;
+  return new;
+end $$;
+
+update public.categories c
+   set name_ru = coalesce(c.name_ru, v.ru), name_en = coalesce(c.name_en, v.en)
+  from (values
+    ('Chaqaloqlar uchun', 'Для малышей', 'Baby clothes'),
+    ('Qiz bolalar', 'Для девочек', 'Girls'),
+    ('O‘g‘il bolalar', 'Для мальчиков', 'Boys'),
+    ('Ustki kiyimlar', 'Верхняя одежда', 'Outerwear'),
+    ('Poyabzal', 'Обувь', 'Shoes'),
+    ('Aksessuarlar', 'Аксессуары', 'Accessories')
+  ) as v(uz, ru, en)
+ where c.name = v.uz and (c.name_ru is null or c.name_en is null);
