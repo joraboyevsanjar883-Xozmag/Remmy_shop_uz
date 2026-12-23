@@ -873,10 +873,11 @@
   // Tez qo'shiladigan o'lchamlar: bosilsa shu o'lcham variant bo'lib qo'shiladi
   const MONTHS = ["0-3", "0-6", "3-6", "6-9", "6-12", "9-12", "12-18", "18-24", "24-36"];
   const YEARS = ["1-2", "2-3", "2-4", "3-4", "4-5", "4-6", "5-6", "6-7", "6-8", "7-8", "8-9", "8-10", "9-10", "10-12", "11-12", "12-13", "13-14"];
+  const SHOES = ["18-19", "20-21", "22-23", "24-25", "26-27", "28-29", "30", "31", "32", "33", "34", "35", "36"];
   const SIZE_GROUPS = [
     ["Kiyim, oylik", MONTHS.map((z) => ({ label: z, name: `${z} oy`, name_ru: `${z} мес` }))],
     ["Kiyim, yosh", YEARS.map((z) => ({ label: z, name: `${z} yosh`, name_ru: `${z} ${Number(z.split("-")[1]) <= 4 ? "года" : "лет"}` }))],
-    ["Oyoq kiyim", Array.from({ length: 19 }, (_, i) => ({ label: String(18 + i), name: String(18 + i), name_ru: null }))],
+    ["Oyoq kiyim", SHOES.map((z) => ({ label: z, name: z, name_ru: null }))],
   ];
   const SIZES = SIZE_GROUPS.flatMap(([, list]) => list);
   const sizeIndex = (name) => SIZES.findIndex((z) => z.name === name);
