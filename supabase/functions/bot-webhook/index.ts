@@ -8,10 +8,9 @@ const LANG_KEYBOARD = {
   inline_keyboard: [[
     { text: "🇺🇿 O'zbekcha", callback_data: "lang:uz" },
     { text: "🇷🇺 Русский", callback_data: "lang:ru" },
-    { text: "🇬🇧 English", callback_data: "lang:en" },
   ]],
 };
-const LANG_PROMPT = "🇺🇿 Tilni tanlang\n🇷🇺 Выберите язык\n🇬🇧 Choose a language";
+const LANG_PROMPT = "🇺🇿 Tilni tanlang\n🇷🇺 Выберите язык";
 
 type Customer = { tg_id: number; lang: Lang; name: string | null; phone: string | null; step: string };
 
