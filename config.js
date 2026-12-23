@@ -5,7 +5,7 @@ window.APP_CONFIG = {
   SHOP_NAME: "Remmy Shop",
   SHOP_TAGLINE: "Bolajonlar uchun qulay va chiroyli kiyimlar",
   PRIMARY_COLOR: "#d63384",
-  SUPABASE_URL: "https://ykopxikcczcawwoupqpf.supabase.co",
+  SUPABASE_URL: "https://ykopxikcczcawwouqpqf.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_ARQizGSXt_MMpI-G4vtzNg_kzruEoRk",
 
   SHOP_PHONE: "",
