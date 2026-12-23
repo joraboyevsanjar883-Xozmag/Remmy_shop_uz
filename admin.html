@@ -870,8 +870,16 @@
   const varsOf = (pid) => S.variants.filter((v) => v.product_id === pid);
   const VLABELS = [["O'lcham", "Размер", "Size"], ["Rang", "Цвет", "Color"], ["Yosh", "Возраст", "Age"], ["Mavsum", "Сезон", "Season"],
     ["Turi", "Вид", "Type"]];
-  // Bolalar kiyimi o'lchamlari (bo'y, sm) — bosilsa shu o'lcham variant bo'lib qo'shiladi
-  const SIZES = ["56", "62", "68", "74", "80", "86", "92", "98", "104", "110", "116", "122", "128", "134", "140", "146", "152", "158", "164"];
+  // Tez qo'shiladigan o'lchamlar: bosilsa shu o'lcham variant bo'lib qo'shiladi
+  const MONTHS = ["0-3", "0-6", "3-6", "6-9", "6-12", "9-12", "12-18", "18-24", "24-36"];
+  const YEARS = ["1-2", "2-3", "2-4", "3-4", "4-5", "4-6", "5-6", "6-7", "6-8", "7-8", "8-9", "8-10", "9-10", "10-12", "11-12", "12-13", "13-14"];
+  const SIZE_GROUPS = [
+    ["Kiyim, oylik", MONTHS.map((z) => ({ label: z, name: `${z} oy`, name_ru: `${z} мес` }))],
+    ["Kiyim, yosh", YEARS.map((z) => ({ label: z, name: `${z} yosh`, name_ru: `${z} ${Number(z.split("-")[1]) <= 4 ? "года" : "лет"}` }))],
+    ["Oyoq kiyim", Array.from({ length: 19 }, (_, i) => ({ label: String(18 + i), name: String(18 + i), name_ru: null }))],
+  ];
+  const SIZES = SIZE_GROUPS.flatMap(([, list]) => list);
+  const sizeIndex = (name) => SIZES.findIndex((z) => z.name === name);
   function varStockSum(pid) { const vs = varsOf(pid).filter((v) => v.is_active); return vs.some((v) => v.stock == null) ? null : vs.reduce((t, v) => t + v.stock, 0); }
   function marginHint(price, cost) {
     price = Number(price); cost = cost == null || cost === "" ? null : Number(cost);
@@ -921,8 +929,8 @@
       return `<div class="vsec">
         <div class="vhead"><div><b>O‘lcham va rang variantlari</b> <span class="muted">— har bir variantning alohida qoldig‘i</span></div>
           <button type="button" class="btn sm" data-vadd>${I.plus}Tur qo'shish</button></div>
-        <label class="lb" style="margin-top:6px">O'lchamni tez qo'shish (bo'y, sm)</label>
-        <div class="chips" style="flex-wrap:wrap;overflow:visible;margin-bottom:8px">${SIZES.map((z) => `<button type="button" class="chip ${st.vars.some((v) => v.name === z) ? "active" : ""}" data-vsize="${z}">${z}</button>`).join("")}</div>
+        ${SIZE_GROUPS.map(([title, list]) => `<label class="lb" style="margin-top:6px">${title}</label>
+        <div class="chips" style="flex-wrap:wrap;overflow:visible;margin-bottom:8px">${list.map((z) => `<button type="button" class="chip ${st.vars.some((v) => v.name === z.name) ? "active" : ""}" data-vsize="${z.name}">${z.label}</button>`).join("")}</div>`).join("")}
         ${st.vars.length ? `
           <label class="lb" style="margin-top:6px">Tur nomi (mijozga «${esc(pp.variant_label || "Turi")}: …» ko'rinishida chiqadi)</label>
           <div class="chips" style="flex-wrap:wrap;overflow:visible;margin-bottom:8px">${VLABELS.map(([u]) => `<button type="button" class="chip ${pp.variant_label === u ? "active" : ""}" data-vlabel="${esc(u)}">${esc(u)}</button>`).join("")}</div>
@@ -931,7 +939,7 @@
             <div class="vtop">
               <label class="vimg" title="Tur rasmi (ixtiyoriy)">${v._preview || v.image_url ? `<img src="${esc(v._preview || v.image_url)}">` : I.img}<input type="file" accept="image/*" data-vimg="${i}" hidden></label>
               <div style="flex:1;min-width:0;display:grid;gap:6px">
-                <input class="inp" data-v="${i}.name" value="${esc(v.name || "")}" placeholder="Masalan: 104 / pushti">
+                <input class="inp" data-v="${i}.name" value="${esc(v.name || "")}" placeholder="Masalan: 4-5 yosh / pushti">
                 <input class="inp sm" data-v="${i}.name_ru" value="${esc(v.name_ru || "")}" placeholder="🇷🇺 ruscha">
               </div>
               <button type="button" class="icon-btn" data-vdel="${i}" title="O'chirish">${I.trash}</button>
@@ -989,10 +997,12 @@
       if ((el = e.target.closest("[data-ltab]"))) { readLang(); st.lang = el.dataset.ltab; rebody(); }
       else if (e.target.closest("[data-vadd]")) { readLang(); if (!st.p.variant_label && !st.vars.length) [st.p.variant_label, st.p.variant_label_ru, st.p.variant_label_en] = VLABELS[0];
         st.vars.push({ name: "", is_active: true, stock: st.vars.length ? null : st.p.stock }); rebody(); const ins = d.querySelectorAll('[data-v$=".name"]'); ins[ins.length - 1].focus(); }
-      else if ((el = e.target.closest("[data-vsize]"))) { readLang(); const z = el.dataset.vsize;
-        if (st.vars.some((v) => v.name === z)) return toast(`${z} o'lchami allaqachon qo'shilgan`);
+      else if ((el = e.target.closest("[data-vsize]"))) { readLang(); const k = sizeIndex(el.dataset.vsize), z = SIZES[k];
+        if (st.vars.some((v) => v.name === z.name)) return toast(`${z.name} o'lchami allaqachon qo'shilgan`);
         if (!st.p.variant_label && !st.vars.length) [st.p.variant_label, st.p.variant_label_ru, st.p.variant_label_en] = VLABELS[0];
-        st.vars.push({ name: z, is_active: true, stock: st.vars.length ? null : st.p.stock }); rebody(); }
+        const v = { name: z.name, name_ru: z.name_ru, is_active: true, stock: st.vars.length ? null : st.p.stock };
+        const at = st.vars.findIndex((x) => sizeIndex(x.name) > k);   // kichikdan kattaga tartibda tursin
+        st.vars.splice(at < 0 ? st.vars.length : at, 0, v); rebody(); }
       else if ((el = e.target.closest("[data-vdel]"))) { readLang(); const [v] = st.vars.splice(+el.dataset.vdel, 1); if (v && v.id) st.removed.push(v.id); rebody(); }
       else if ((el = e.target.closest("[data-vlabel]"))) { readLang(); const L = VLABELS.find((x) => x[0] === el.dataset.vlabel); [st.p.variant_label, st.p.variant_label_ru, st.p.variant_label_en] = L; rebody(); }
       else if ((el = e.target.closest("[data-vnocolor]"))) { readLang(); st.vars[+el.dataset.vnocolor].color = null; rebody(); }
