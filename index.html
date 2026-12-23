@@ -415,51 +415,18 @@
       loc_denied: "Нет доступа к геолокации. Разрешите в настройках Telegram или введите адрес.", loc_fail: "Не удалось определить местоположение. Введите адрес вручную.",
       address_ph_loc: "Дом, квартира, этаж, ориентир", err_addr_loc: "Введите адрес или отправьте геолокацию", support_s: "Если есть вопрос или проблема, напишите нам в Telegram — быстро ответим.", min_left: "добавьте ещё {s}", hours_t: "Время работы", deliv_t: "Доставка", pay_t: "Оплата", min_t: "Минимальный заказ",
     },
-    en: {
-      tagline: "Clothes for little ones", search: "Search clothes and sizes", all: "All", all_products: "All clothes",
-      tab_home: "Home", tab_fav: "Favorites", tab_cart: "Cart", tab_orders: "Orders",
-      add: "Add to cart", out: "Out of stock", left: "Only {n} left", sort: "Sort",
-      s_new: "Newest", s_cheap: "Price: low to high", s_exp: "Price: high to low", s_sale: "On sale",
-      cart: "Cart", cart_empty_t: "Your cart is empty", cart_empty: "Start with the picks on the home page or find what you need with search",
-      to_shop: "Start shopping", clear: "Clear", your_order: "Your order", goods: "Items ({n})", discount: "Discount",
-      total: "Total", to_checkout: "Checkout", checkout: "Checkout", how: "Delivery method",
-      delivery: "Delivery", delivery_s: "By courier", pickup: "Pickup", pickup_s: "From the store",
-      contact: "Recipient", name: "Name", phone: "Phone number", address: "Address", address_ph: "District, street, building, landmark",
-      comment: "Comment", comment_ph: "E.g.: after 6 pm", pickup_addr: "Store address: {a}",
-      pay_note: "Pay on delivery, cash or card. Delivery cost is agreed with the operator.",
-      order_btn: "Place order", sending: "Sending...", ok_t: "Order #{id} received!",
-      ok_s: "Our operator will contact you shortly. Track the status in “Orders”.", continue: "Continue shopping",
-      orders: "My orders", no_orders_t: "No orders yet", no_orders: "Place your first order — it will show up here",
-      fav: "Favorites", no_fav_t: "No favorites yet", no_fav: "Tap ♡ on products you like — they'll be saved here",
-      nothing_t: "Nothing found", nothing: "Try a different search or pick another category",
-      load_err: "Couldn't load data. Check your connection and reopen.",
-      in_stock: "In stock", stock_n: "In stock: {n} {u}", only: "Only {n} {u} in stock", per: "per 1 {u}",
-      about: "About the product", similar: "Similar products", in_cart: "In cart", go_cart: "Go to cart",
-      added: "Added to cart", fav_add: "Added to favorites", fav_rm: "Removed from favorites",
-      min_order: "Minimum order: {s}", err_name: "Enter your name", err_phone: "Enter the full phone number",
-      err_addr: "Enter the delivery address", err_empty: "Cart is empty", open_tg: "Open the app through the Telegram bot to place an order",
-      reg_t: "Please register first", reg_s: "Choose a language in the bot and send your name and phone number — then the shop will open.",
-      reg_btn: "Back to bot", demo: "DEMO mode — Supabase not connected, orders are not saved", pcs: "{n} pcs",
-      st_new: "New", st_confirmed: "Confirmed", st_delivering: "On the way", st_done: "Delivered", st_cancelled: "Cancelled",
-      currency: "UZS", about_shop: "About the shop", contacts: "Contact us", call: "Call", write_tg: "Message on Telegram",
-      addr_t: "Address", open_map: "Open in maps", support: "Support", choose: "Choose option", from_price: "from {s}", n_var: "{n} options · {l}", variant: "Option", loc_btn: "Share my location", loc_busy: "Detecting location...", loc_ok: "Location added",
-      loc_rm: "Remove location", loc_hint: "So the courier can find you easily. Then add building, apartment and a landmark.",
-      loc_denied: "Location access denied. Allow it in Telegram settings or type the address.", loc_fail: "Couldn't detect your location. Please type the address.",
-      address_ph_loc: "Building, apartment, floor, landmark", err_addr_loc: "Enter an address or share your location", support_s: "Have a question or a problem? Message us on Telegram — we'll reply quickly.", min_left: "add {s} more", hours_t: "Opening hours", deliv_t: "Delivery", pay_t: "Payment", min_t: "Minimum order",
-    },
   };
   const UNITS = {
     ru: { "dona": "шт", "to'plam": "набор", "paket": "пакет", "kg": "кг", "metr": "м", "litr": "л", "quti": "коробка", "juft": "пара" },
-    en: { "dona": "pc", "to'plam": "set", "paket": "pack", "kg": "kg", "metr": "m", "litr": "L", "quti": "box", "juft": "pair" },
   };
-  const LANG_NAMES = { uz: ["🇺🇿", "O'zbekcha"], ru: ["🇷🇺", "Русский"], en: ["🇬🇧", "English"] };
+  const LANG_NAMES = { uz: ["🇺🇿", "O'zbekcha"], ru: ["🇷🇺", "Русский"] };
   const BANNER_COLORS = ["#d63384", "#ff8fab", "#8e6bbf", "#f4a261"];
 
   function pickLang() {
     const url = new URLSearchParams(location.search).get("lang");
     let saved = null; try { saved = localStorage.getItem("remmy_lang"); } catch {}
     const tgl = inTG && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code;
-    for (const l of [url, saved, tgl === "ru" ? "ru" : tgl === "en" ? "en" : null]) if (I18N[l]) return l;
+    for (const l of [url, saved, tgl === "ru" ? "ru" : null]) if (I18N[l]) return l;
     return "uz";
   }
   const ls = {
@@ -1011,7 +978,7 @@
     // OpenStreetMap: koordinatadan ko'cha nomini topish (bo'lmasa — jim o'tib ketadi)
     try {
       const ctl = new AbortController(); setTimeout(() => ctl.abort(), 6000);
-      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}&accept-language=${S.lang === "en" ? "en" : S.lang === "ru" ? "ru" : "uz,ru"}`, { signal: ctl.signal });
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}&accept-language=${S.lang === "ru" ? "ru" : "uz,ru"}`, { signal: ctl.signal });
       const d = await r.json(); const a = d.address || {};
       return [a.city_district || a.suburb || a.county, a.neighbourhood || a.quarter, a.road, a.house_number].filter(Boolean).join(", ");
     } catch { return ""; }
@@ -1140,46 +1107,46 @@
   // ================= DEMO =================
   function demoData() {
     const categories = [
-      { id: 1, name: "Chaqaloqlar uchun", name_ru: "Для малышей", name_en: "Baby clothes", icon: "🍼" },
-      { id: 2, name: "Qiz bolalar", name_ru: "Для девочек", name_en: "Girls", icon: "👗" },
-      { id: 3, name: "O‘g‘il bolalar", name_ru: "Для мальчиков", name_en: "Boys", icon: "🧢" },
-      { id: 4, name: "Ustki kiyimlar", name_ru: "Верхняя одежда", name_en: "Outerwear", icon: "🧥" },
-      { id: 5, name: "Poyabzal", name_ru: "Обувь", name_en: "Shoes", icon: "👟" },
-      { id: 6, name: "Aksessuarlar", name_ru: "Аксессуары", name_en: "Accessories", icon: "🎀" },
+      { id: 1, name: "Chaqaloqlar uchun", name_ru: "Для малышей", icon: "🍼" },
+      { id: 2, name: "Qiz bolalar", name_ru: "Для девочек", icon: "👗" },
+      { id: 3, name: "O‘g‘il bolalar", name_ru: "Для мальчиков", icon: "🧢" },
+      { id: 4, name: "Ustki kiyimlar", name_ru: "Верхняя одежда", icon: "🧥" },
+      { id: 5, name: "Poyabzal", name_ru: "Обувь", icon: "👟" },
+      { id: 6, name: "Aksessuarlar", name_ru: "Аксессуары", icon: "🎀" },
     ];
-    const P = (id, category_id, name, name_ru, name_en, price, extra = {}) =>
-      ({ id, category_id, name, name_ru, name_en, price, unit: "dona", description: "", stock: null, images: [], ...extra });
+    const P = (id, category_id, name, name_ru, price, extra = {}) =>
+      ({ id, category_id, name, name_ru, price, unit: "dona", description: "", stock: null, images: [], ...extra });
     const products = [
-      P(1, 1, "Chaqaloqlar uchun bodi", "Боди для малышей", "Baby bodysuit", 79000, { old_price: 95000, description: "Yumshoq paxtali kundalik bodi." }),
-      P(2, 2, "Qizlar uchun ko‘ylak", "Платье для девочек", "Girls' dress", 149000, { description: "Bayram va kundalik kiyishga yengil ko‘ylak.", variant_label: "O‘lcham", variant_label_ru: "Размер", variant_label_en: "Size" }),
-      P(3, 3, "Bolalar sport kostyumi", "Детский спортивный костюм", "Kids' tracksuit", 189000, { old_price: 219000, variant_label: "O‘lcham", variant_label_ru: "Размер", variant_label_en: "Size" }),
-      P(4, 4, "Bolalar kurtkasi", "Детская куртка", "Kids' jacket", 259000, { variant_label: "O‘lcham", variant_label_ru: "Размер", variant_label_en: "Size" }),
-      P(5, 5, "Bolalar krossovkasi", "Детские кроссовки", "Kids' sneakers", 179000, { variant_label: "O‘lcham", variant_label_ru: "Размер", variant_label_en: "Size" }),
-      P(6, 6, "Bolalar uchun bosh kiyim", "Детская шапка", "Kids' hat", 59000, { old_price: 69000 }),
-      P(7, 2, "Qizlar uchun futbolka", "Футболка для девочек", "Girls' T-shirt", 89000, { variant_label: "Rang", variant_label_ru: "Цвет", variant_label_en: "Color" }),
-      P(8, 3, "Bolalar uchun jinsi shim", "Детские джинсы", "Kids' jeans", 159000, { variant_label: "O‘lcham", variant_label_ru: "Размер", variant_label_en: "Size" }),
+      P(1, 1, "Chaqaloqlar uchun bodi", "Боди для малышей", 79000, { old_price: 95000, description: "Yumshoq paxtali kundalik bodi." }),
+      P(2, 2, "Qizlar uchun ko‘ylak", "Платье для девочек", 149000, { description: "Bayram va kundalik kiyishga yengil ko‘ylak.", variant_label: "O‘lcham", variant_label_ru: "Размер" }),
+      P(3, 3, "Bolalar sport kostyumi", "Детский спортивный костюм", 189000, { old_price: 219000, variant_label: "O‘lcham", variant_label_ru: "Размер" }),
+      P(4, 4, "Bolalar kurtkasi", "Детская куртка", 259000, { variant_label: "O‘lcham", variant_label_ru: "Размер" }),
+      P(5, 5, "Bolalar krossovkasi", "Детские кроссовки", 179000, { variant_label: "O‘lcham", variant_label_ru: "Размер" }),
+      P(6, 6, "Bolalar uchun bosh kiyim", "Детская шапка", 59000, { old_price: 69000 }),
+      P(7, 2, "Qizlar uchun futbolka", "Футболка для девочек", 89000, { variant_label: "Rang", variant_label_ru: "Цвет" }),
+      P(8, 3, "Bolalar uchun jinsi shim", "Детские джинсы", 159000, { variant_label: "O‘lcham", variant_label_ru: "Размер" }),
     ];
     const banners = [
-      { id: 1, title: "Remmy Shop", title_ru: "Remmy Shop", title_en: "Remmy Shop", subtitle: "Bolajonlar uchun yangi kolleksiya", subtitle_ru: "Новая коллекция для малышей", subtitle_en: "New collection for little ones", bg_color: "#d63384" },
-      { id: 2, title: "Yumshoq va qulay", title_ru: "Мягко и удобно", title_en: "Soft and comfy", subtitle: "Har kungi kiyimlar", subtitle_ru: "Одежда на каждый день", subtitle_en: "Everyday essentials", bg_color: "#ff8fab", category_id: 1 },
-      { id: 3, title: "Yangi mavsum", title_ru: "Новый сезон", title_en: "New season", subtitle: "O‘lcham va ranglar tanlovi", subtitle_ru: "Выбор размеров и цветов", subtitle_en: "Sizes and colors to choose", bg_color: "#8e6bbf", category_id: 2 },
+      { id: 1, title: "Remmy Shop", title_ru: "Remmy Shop", subtitle: "Bolajonlar uchun yangi kolleksiya", subtitle_ru: "Новая коллекция для малышей", bg_color: "#d63384" },
+      { id: 2, title: "Yumshoq va qulay", title_ru: "Мягко и удобно", subtitle: "Har kungi kiyimlar", subtitle_ru: "Одежда на каждый день", bg_color: "#ff8fab", category_id: 1 },
+      { id: 3, title: "Yangi mavsum", title_ru: "Новый сезон", subtitle: "O‘lcham va ranglar tanlovi", subtitle_ru: "Выбор размеров и цветов", bg_color: "#8e6bbf", category_id: 2 },
     ];
     const set = { support_tg: "", delivery_fee: 0, min_order: 0,
-      work_hours: { uz: "Har kuni 08:00 – 22:00", ru: "Ежедневно 08:00 – 22:00", en: "Daily 8:00 AM – 10:00 PM" },
-      delivery_note: { uz: "", ru: "", en: "" },
-      payment_info: { uz: "Istalgan usulda — operator siz bilan bog'langanda kelishiladi", ru: "Любым способом — согласуется с оператором при звонке", en: "Any method — agreed with the operator when they contact you" } };
+      work_hours: { uz: "Har kuni 08:00 – 22:00", ru: "Ежедневно 08:00 – 22:00" },
+      delivery_note: { uz: "", ru: "" },
+      payment_info: { uz: "Istalgan usulda — operator siz bilan bog'langanda kelishiladi", ru: "Любым способом — согласуется с оператором при звонке" } };
     const variants = [
-      { id: 1, product_id: 2, name: "2 yosh (92)", name_ru: "2 года (92)", name_en: "Age 2 (92)", price: null, stock: 5 },
-      { id: 2, product_id: 2, name: "3 yosh (98)", name_ru: "3 года (98)", name_en: "Age 3 (98)", price: null, stock: 3 },
-      { id: 3, product_id: 2, name: "4 yosh (104)", name_ru: "4 года (104)", name_en: "Age 4 (104)", price: null, stock: 2 },
-      { id: 4, product_id: 3, name: "3 yosh (98)", name_ru: "3 года (98)", name_en: "Age 3 (98)", price: null, stock: 4 },
-      { id: 5, product_id: 3, name: "4 yosh (104)", name_ru: "4 года (104)", name_en: "Age 4 (104)", price: null, stock: 6 },
-      { id: 6, product_id: 3, name: "5 yosh (110)", name_ru: "5 лет (110)", name_en: "Age 5 (110)", price: null, stock: 3 },
+      { id: 1, product_id: 2, name: "2 yosh (92)", name_ru: "2 года (92)", price: null, stock: 5 },
+      { id: 2, product_id: 2, name: "3 yosh (98)", name_ru: "3 года (98)", price: null, stock: 3 },
+      { id: 3, product_id: 2, name: "4 yosh (104)", name_ru: "4 года (104)", price: null, stock: 2 },
+      { id: 4, product_id: 3, name: "3 yosh (98)", name_ru: "3 года (98)", price: null, stock: 4 },
+      { id: 5, product_id: 3, name: "4 yosh (104)", name_ru: "4 года (104)", price: null, stock: 6 },
+      { id: 6, product_id: 3, name: "5 yosh (110)", name_ru: "5 лет (110)", price: null, stock: 3 },
       { id: 9, product_id: 4, name: "104", price: null, stock: 4 }, { id: 10, product_id: 4, name: "116", price: null, stock: 2 },
       { id: 11, product_id: 5, name: "26", price: null, stock: 3 }, { id: 12, product_id: 5, name: "28", price: null, stock: 5 },
       { id: 13, product_id: 8, name: "110", price: null, stock: 3 }, { id: 14, product_id: 8, name: "122", price: null, stock: 4 },
-      { id: 7, product_id: 7, name: "Pushti", name_ru: "Розовый", name_en: "Pink", price: null, stock: 4, color: "#f6a8c7" },
-      { id: 8, product_id: 7, name: "Oq", name_ru: "Белый", name_en: "White", price: null, stock: 6, color: "#ffffff" },
+      { id: 7, product_id: 7, name: "Pushti", name_ru: "Розовый", price: null, stock: 4, color: "#f6a8c7" },
+      { id: 8, product_id: 7, name: "Oq", name_ru: "Белый", price: null, stock: 6, color: "#ffffff" },
     ];
     return { categories, products, banners, set, variants };
   }
