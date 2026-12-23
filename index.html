@@ -449,15 +449,15 @@
     },
   };
   const UNITS = {
-    ru: { "dona": "шт", "to'plam": "набор", "paket": "пакет", "kg": "кг", "metr": "м", "litr": "л", "quti": "коробка" },
-    en: { "dona": "pc", "to'plam": "set", "paket": "pack", "kg": "kg", "metr": "m", "litr": "L", "quti": "box" },
+    ru: { "dona": "шт", "to'plam": "набор", "paket": "пакет", "kg": "кг", "metr": "м", "litr": "л", "quti": "коробка", "juft": "пара" },
+    en: { "dona": "pc", "to'plam": "set", "paket": "pack", "kg": "kg", "metr": "m", "litr": "L", "quti": "box", "juft": "pair" },
   };
   const LANG_NAMES = { uz: ["🇺🇿", "O'zbekcha"], ru: ["🇷🇺", "Русский"], en: ["🇬🇧", "English"] };
   const BANNER_COLORS = ["#d63384", "#ff8fab", "#8e6bbf", "#f4a261"];
 
   function pickLang() {
     const url = new URLSearchParams(location.search).get("lang");
-    let saved = null; try { saved = localStorage.getItem("xt_lang"); } catch {}
+    let saved = null; try { saved = localStorage.getItem("remmy_lang"); } catch {}
     const tgl = inTG && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code;
     for (const l of [url, saved, tgl === "ru" ? "ru" : tgl === "en" ? "en" : null]) if (I18N[l]) return l;
     return "uz";
@@ -472,7 +472,7 @@
     lang: pickLang(), tab: "home", view: "home", productId: null, prevView: "home",
     categories: [], products: [], banners: [], loaded: false, loadErr: false,
     cat: 0, q: "", sort: "new",
-    cart: ls.get("xt_cart", {}), fav: ls.get("xt_fav", []),
+    cart: ls.get("remmy_cart", {}), fav: ls.get("remmy_fav", []),
     delivery: "delivery", sending: false, profile: null, lastOrderId: null,
     set: { min_order: CFG.MIN_ORDER || 0, delivery_fee: 0 },
     variants: [], sel: {},
@@ -533,7 +533,7 @@
     if (qty === 0) delete S.cart[key]; else S.cart[key] = qty;
     if (mx !== 999 && qty === mx && before === qty) toast(T("only", { n: mx, u: unit(p.unit) }));
     else if (!before && qty && !silent) toast(T("added"));
-    ls.set("xt_cart", S.cart); haptic(); softRender();
+    ls.set("remmy_cart", S.cart); haptic(); softRender();
   }
   // Bosh sahifada qidiruv maydonini qayta chizmaslik uchun faqat natijalarni yangilaymiz
   function softRender() { if (S.view === "home" && $("homeBody")) { refreshHomeBody(); renderTabbar(); renderActionbar(); } else render(); }
@@ -541,7 +541,7 @@
     id = Number(id);
     const on = S.fav.includes(id);
     S.fav = on ? S.fav.filter((x) => x !== id) : [id, ...S.fav];
-    ls.set("xt_fav", S.fav); haptic(); toast(T(on ? "fav_rm" : "fav_add")); softRender();
+    ls.set("remmy_fav", S.fav); haptic(); toast(T(on ? "fav_rm" : "fav_add")); softRender();
   }
 
   // ================= TARMOQ =================
@@ -583,7 +583,7 @@
     }
     S.loaded = true;
     for (const k of Object.keys(S.cart)) { const { p, v } = parseKey(k); if (!p || (hasVar(p) && !v) || (!hasVar(p) && v)) delete S.cart[k]; }
-    ls.set("xt_cart", S.cart);
+    ls.set("remmy_cart", S.cart);
     render();
   }
 
@@ -633,7 +633,8 @@
     const q = S.q.trim().toLowerCase();
     const catMatch = q ? S.categories.filter((c) => [c.name, c.name_ru, c.name_en].some((s) => s && s.toLowerCase().includes(q))).map((c) => c.id) : [];
     const match = (p) => !q || catMatch.includes(p.category_id) ||
-      [p.name, p.name_ru, p.name_en, p.description].some((s) => s && s.toLowerCase().includes(q));
+      [p.name, p.name_ru, p.name_en, p.description].some((s) => s && s.toLowerCase().includes(q)) ||
+      variantsOf(p.id).some((v) => [v.name, v.name_ru, v.name_en].some((s) => s && s.toLowerCase().includes(q)));
     const list = sortList(S.products.filter((p) => (!S.cat || p.category_id == S.cat) && match(p)));
     const cat = S.categories.find((c) => c.id == S.cat);
     const showBanners = !q && !S.cat && S.banners.length;
@@ -791,7 +792,7 @@
     const box = $("ordersBox"); if (!box) return;
     let orders = [];
     try {
-      if (DEMO) orders = ls.get("xt_demo_orders", []);
+      if (DEMO) orders = ls.get("remmy_demo_orders", []);
       else if (!inTG) throw new Error(T("open_tg"));
       else orders = (await fn("my-orders", {})).orders;
     } catch (e) { box.innerHTML = emptyHtml("⚠️", e.message, ""); return; }
@@ -1063,23 +1064,23 @@
     if (!cartCount()) return showErr(T("err_empty"));
     if (minOrder() && cartTotal() < minOrder()) return showErr(T("min_order", { s: fmt(minOrder()) }));
     if (S.delivery === "pickup" && !hasPickup()) S.delivery = "delivery";
-    ls.set("xt_customer", { name: c.name, phone: c.phone, address: c.address });
+    ls.set("remmy_customer", { name: c.name, phone: c.phone, address: c.address });
     const items = cartItems().map(({ p, v, qty }) => ({ product_id: p.id, variant_id: v ? v.id : null, qty }));
     S.sending = true; renderActionbar();
     try {
       let res;
       if (DEMO) {
         await new Promise((r) => setTimeout(r, 700));
-        const orders = ls.get("xt_demo_orders", []);
+        const orders = ls.get("remmy_demo_orders", []);
         res = { order_id: 1000 + orders.length + 1 };
         orders.unshift({ id: res.order_id, total: cartTotal(), status: "new", created_at: new Date().toISOString(),
           order_items: cartItems().map(({ p, v, qty }) => ({ product_id: p.id, variant_id: v ? v.id : null, name: loc(p, "name") + (v ? " — " + loc(v, "name") : ""), price: priceOf(p, v), qty })) });
-        ls.set("xt_demo_orders", orders);
+        ls.set("remmy_demo_orders", orders);
       } else {
         if (!inTG) throw new Error(T("open_tg"));
         res = await fn("create-order", { customer: c, items });
       }
-      S.cart = {}; ls.set("xt_cart", S.cart);
+      S.cart = {}; ls.set("remmy_cart", S.cart);
       S.lastOrderId = res.order_id; S.form.comment = ""; S.loc = null;
       notify("success"); S.sending = false;
       history_.length = 0; S.view = "success"; lastView = null; render({ top: true });
@@ -1108,15 +1109,15 @@
     if (t.closest("[data-back]")) return back();
     if (t.closest("#langBtn")) return menu.classList.toggle("hidden");
     if ((el = t.closest("[data-lang]"))) {
-      S.lang = el.dataset.lang; ls.set("xt_lang", S.lang);
-      try { localStorage.setItem("xt_lang", S.lang); } catch {}
+      S.lang = el.dataset.lang; ls.set("remmy_lang", S.lang);
+      try { localStorage.setItem("remmy_lang", S.lang); } catch {}
       haptic(); render();
       if (inTG && !DEMO) fn("profile", { lang: S.lang }).catch(() => {});
       return;
     }
     if (t.closest("#sortBtn")) return openSort();
     if (t.closest("#qClear")) { S.q = ""; $("q").value = ""; refreshHomeBody(); return; }
-    if (t.closest("#clearCart")) { S.cart = {}; ls.set("xt_cart", S.cart); haptic(); return render(); }
+    if (t.closest("#clearCart")) { S.cart = {}; ls.set("remmy_cart", S.cart); haptic(); return render(); }
     if ((el = t.closest("#seg button"))) { readForm(); S.delivery = el.dataset.v; haptic(); return render(); }
     if (t.closest("#submitBtn")) return submitOrder();
     if (t.closest("#locBtn")) return requestLocation();
@@ -1174,6 +1175,9 @@
       { id: 4, product_id: 3, name: "3 yosh (98)", name_ru: "3 года (98)", name_en: "Age 3 (98)", price: null, stock: 4 },
       { id: 5, product_id: 3, name: "4 yosh (104)", name_ru: "4 года (104)", name_en: "Age 4 (104)", price: null, stock: 6 },
       { id: 6, product_id: 3, name: "5 yosh (110)", name_ru: "5 лет (110)", name_en: "Age 5 (110)", price: null, stock: 3 },
+      { id: 9, product_id: 4, name: "104", price: null, stock: 4 }, { id: 10, product_id: 4, name: "116", price: null, stock: 2 },
+      { id: 11, product_id: 5, name: "26", price: null, stock: 3 }, { id: 12, product_id: 5, name: "28", price: null, stock: 5 },
+      { id: 13, product_id: 8, name: "110", price: null, stock: 3 }, { id: 14, product_id: 8, name: "122", price: null, stock: 4 },
       { id: 7, product_id: 7, name: "Pushti", name_ru: "Розовый", name_en: "Pink", price: null, stock: 4, color: "#f6a8c7" },
       { id: 8, product_id: 7, name: "Oq", name_ru: "Белый", name_en: "White", price: null, stock: 6, color: "#ffffff" },
     ];
@@ -1182,7 +1186,7 @@
 
   // ================= START =================
   async function init() {
-    const saved = ls.get("xt_customer", {});
+    const saved = ls.get("remmy_customer", {});
     const u = inTG && tg.initDataUnsafe && tg.initDataUnsafe.user;
     S.form = { name: saved.name || (u ? [u.first_name, u.last_name].filter(Boolean).join(" ") : ""), phone: saved.phone || "", address: saved.address || "", comment: "" };
     if (DEMO) $("demoBanner").classList.remove("hidden");

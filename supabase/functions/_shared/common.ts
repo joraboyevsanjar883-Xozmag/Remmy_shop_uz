@@ -19,10 +19,22 @@ export function json(data: unknown, status = 200) {
   });
 }
 
+// Server kaliti: Supabase buni funksiyalarga o'zi beradi. Yangi loyihalarda SUPABASE_SECRET_KEYS (JSON),
+// eskilarida SUPABASE_SERVICE_ROLE_KEY bo'ladi.
+function serverKey(): string {
+  try {
+    const key = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default;
+    if (key) return key;
+  } catch (e) {
+    console.error("SUPABASE_SECRET_KEYS", e);
+  }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+}
+
 export function adminDb() {
   return createClient(
     Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    serverKey(),
     { auth: { persistSession: false } },
   );
 }

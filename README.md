@@ -29,13 +29,22 @@ Telegram ichida ishlaydigan bolalar kiyimlari do‘koni. Mijozlar katalogni ko�
    ```
 
    `bot-webhook` JWT tekshiruvi o‘chirilgan bo‘lishi kerak, chunki Telegram secret header’i funksiya ichida tekshiriladi.
-5. Telegram BotFather’da bot yarating, webhook’ni `bot-webhook` URL’iga ulang va `secret_token` sifatida aynan `WEBHOOK_SECRET` qiymatini bering.
-6. GitHub Pages’ni `main` branch’ning root papkasidan yoqing. Admin panel `admin.html` manzilida ochiladi.
-7. Supabase Auth’da admin foydalanuvchisi yarating va uning user ID’sini `public.admins` jadvaliga faqat SQL Editor orqali qo‘shing.
+5. Telegram’da [@BotFather](https://t.me/BotFather) orqali bot yarating (`/newbot`). Webhook’ni ulash uchun brauzerda shu manzilni oching (`WEBHOOK_SECRET` faqat lotin harflari, raqam, `_` va `-` dan iborat bo‘lsin):
+
+   ```text
+   https://api.telegram.org/bot<BOT_TOKEN>/setWebhook?url=https://<PROJECT_REF>.supabase.co/functions/v1/bot-webhook&secret_token=<WEBHOOK_SECRET>
+   ```
+
+   So‘ng botga (yoki bot qo‘shilgan guruhda) `/id` yozing va chiqqan raqamni `ADMIN_CHAT_ID` qilib saqlang. Pastdagi «Do‘kon» tugmasi ro‘yxatdan o‘tgan mijozga avtomatik qo‘yiladi.
+6. Supabase → Authentication → URL Configuration bo‘limida Site URL’ga admin panel manzilini (`…/admin.html`) yozing, aks holda parolni tiklash havolasi ishlamaydi.
+7. GitHub Pages’ni `main` branch’ning root papkasidan yoqing. Admin panel `admin.html` manzilida ochiladi.
+8. Supabase Auth’da admin foydalanuvchisi yarating va uning user ID’sini `public.admins` jadvaliga faqat SQL Editor orqali qo‘shing.
+
+Baza ilgari o‘rnatilgan bo‘lsa, `schema.sql` o‘rniga `supabase/migrations/` ichidan hali ishlatilmagan fayllarni tartib bilan ishga tushiring (oxirgisi `010_reopen_stock.sql`).
 
 ## Mahsulotlarni kiritish
 
-Admin panel → **Mahsulotlar** bo‘limida mahsulot rasmlari, narx va qoldiqni kiriting. O‘lcham va rang kombinatsiyalarini, masalan `104 / pushti`, alohida mahsulot varianti sifatida qo‘shing; har bir variantning alohida narxi, qoldig‘i va rasmi bo‘lishi mumkin. Rasmlar public `products` bucket’da saqlanadi, shuning uchun katalogdagi rasm URL’lari ochiq bo‘ladi. Bucket fayllarini ro‘yxatlash uchun alohida public SELECT siyosati qo‘shilmagan.
+Admin panel → **Mahsulotlar** bo‘limida mahsulot rasmlari, narx va qoldiqni kiriting. Standart o‘lchamlar (56–164) tugmani bosish bilan qo‘shiladi. O‘lcham va rang kombinatsiyalarini, masalan `104 / pushti`, alohida mahsulot varianti sifatida qo‘shing; har bir variantning alohida narxi, qoldig‘i va rasmi bo‘lishi mumkin. Rasmlar public `products` bucket’da saqlanadi, shuning uchun katalogdagi rasm URL’lari ochiq bo‘ladi. Bucket fayllarini ro‘yxatlash uchun alohida public SELECT siyosati qo‘shilmagan.
 
 ## Xavfsizlik eslatmalari
 
