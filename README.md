@@ -44,7 +44,7 @@ Baza ilgari o‘rnatilgan bo‘lsa, `schema.sql` o‘rniga `supabase/migrations/
 
 ## Mahsulotlarni kiritish
 
-Admin panel → **Mahsulotlar** bo‘limida mahsulot rasmlari, narx va qoldiqni kiriting. Standart o‘lchamlar (56–164) tugmani bosish bilan qo‘shiladi. O‘lcham va rang kombinatsiyalarini, masalan `104 / pushti`, alohida mahsulot varianti sifatida qo‘shing; har bir variantning alohida narxi, qoldig‘i va rasmi bo‘lishi mumkin. Rasmlar public `products` bucket’da saqlanadi, shuning uchun katalogdagi rasm URL’lari ochiq bo‘ladi. Bucket fayllarini ro‘yxatlash uchun alohida public SELECT siyosati qo‘shilmagan.
+Admin panel → **Mahsulotlar** bo‘limida mahsulot rasmlari, narx va qoldiqni kiriting. Standart o‘lchamlar (kiyim: 0-3 oydan 13-14 yoshgacha, oyoq kiyim: 18–36) tugmani bosish bilan qo‘shiladi. O‘lcham va rang kombinatsiyalarini, masalan `4-5 yosh / pushti`, alohida mahsulot varianti sifatida qo‘shing; har bir variantning alohida narxi, qoldig‘i va rasmi bo‘lishi mumkin. Rasmlar public `products` bucket’da saqlanadi, shuning uchun katalogdagi rasm URL’lari ochiq bo‘ladi. Bucket fayllarini ro‘yxatlash uchun alohida public SELECT siyosati qo‘shilmagan.
 
 ## Xavfsizlik eslatmalari
 
