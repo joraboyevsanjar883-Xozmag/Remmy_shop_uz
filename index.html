@@ -633,7 +633,8 @@
     const q = S.q.trim().toLowerCase();
     const catMatch = q ? S.categories.filter((c) => [c.name, c.name_ru, c.name_en].some((s) => s && s.toLowerCase().includes(q))).map((c) => c.id) : [];
     const match = (p) => !q || catMatch.includes(p.category_id) ||
-      [p.name, p.name_ru, p.name_en, p.description].some((s) => s && s.toLowerCase().includes(q));
+      [p.name, p.name_ru, p.name_en, p.description].some((s) => s && s.toLowerCase().includes(q)) ||
+      variantsOf(p.id).some((v) => [v.name, v.name_ru, v.name_en].some((s) => s && s.toLowerCase().includes(q)));
     const list = sortList(S.products.filter((p) => (!S.cat || p.category_id == S.cat) && match(p)));
     const cat = S.categories.find((c) => c.id == S.cat);
     const showBanners = !q && !S.cat && S.banners.length;
@@ -1174,6 +1175,9 @@
       { id: 4, product_id: 3, name: "3 yosh (98)", name_ru: "3 года (98)", name_en: "Age 3 (98)", price: null, stock: 4 },
       { id: 5, product_id: 3, name: "4 yosh (104)", name_ru: "4 года (104)", name_en: "Age 4 (104)", price: null, stock: 6 },
       { id: 6, product_id: 3, name: "5 yosh (110)", name_ru: "5 лет (110)", name_en: "Age 5 (110)", price: null, stock: 3 },
+      { id: 9, product_id: 4, name: "104", price: null, stock: 4 }, { id: 10, product_id: 4, name: "116", price: null, stock: 2 },
+      { id: 11, product_id: 5, name: "26", price: null, stock: 3 }, { id: 12, product_id: 5, name: "28", price: null, stock: 5 },
+      { id: 13, product_id: 8, name: "110", price: null, stock: 3 }, { id: 14, product_id: 8, name: "122", price: null, stock: 4 },
       { id: 7, product_id: 7, name: "Pushti", name_ru: "Розовый", name_en: "Pink", price: null, stock: 4, color: "#f6a8c7" },
       { id: 8, product_id: 7, name: "Oq", name_ru: "Белый", name_en: "White", price: null, stock: 6, color: "#ffffff" },
     ];
