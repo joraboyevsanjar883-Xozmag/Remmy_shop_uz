@@ -1101,25 +1101,54 @@
     });
   }
 
-  async function uploadImage(file) {
-    const blob = await resize(file, 1200);
-    const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-    const { error } = await sb.storage.from("products").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
+  async function uploadImage(file, small = true) {
+    const blob = small ? await compress(file) : await toJpeg(await loadImg(file), 1200, 0.85);
+    const ext = { "image/webp": "webp", "image/png": "png" }[blob.type] || "jpg";
+    const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { error } = await sb.storage.from("products").upload(path, blob, { contentType: blob.type, cacheControl: "31536000" });
     if (error) throw error;
     return sb.storage.from("products").getPublicUrl(path).data.publicUrl;
   }
-  function resize(file, max) {
+  const KB = 1024;
+  // Rasm odatda 50 KB gacha, sifati buzilsa 70 KB gacha siqiladi
+  async function compress(file) {
+    const img = await loadImg(file);
+    if (file.size <= 70 * KB && Math.max(img.width, img.height) <= 1080 && ["image/jpeg", "image/webp"].includes(file.type)) return file;
+    // WebP bir xil hajmda tiniqroq. Safari uni yoza olmaydi va PNG qaytaradi, unda JPEG ishlatamiz
+    const type = (await encode(drawTo(img, 16), "image/webp", 0.8)).type === "image/webp" ? "image/webp" : "image/jpeg";
+    const tries = [
+      [50, [1080, 960], [0.85, 0.8, 0.75]],
+      [70, [1080, 960, 840], [0.8, 0.75, 0.7]],
+      [70, [840, 720, 600, 480, 360], [0.65, 0.5]],
+    ];
+    let blob;
+    for (const [limit, sides, qualities] of tries) for (const side of sides) {
+      const c = drawTo(img, side);
+      for (const q of qualities) {
+        blob = await encode(c, type, q);
+        if (blob.size <= limit * KB) return blob;
+      }
+    }
+    return blob;
+  }
+  const toJpeg = (img, max, q) => encode(drawTo(img, max), "image/jpeg", q);
+  function loadImg(file) {
     return new Promise((res, rej) => {
-      const img = new Image();
-      img.onload = () => {
-        const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement("canvas");
-        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
-        c.toBlob((b) => (b ? res(b) : rej(new Error("Rasmni o'qib bo'lmadi"))), "image/jpeg", 0.85);
-      };
-      img.onerror = () => rej(new Error("Rasm formati qo'llab-quvvatlanmaydi"));
-      img.src = URL.createObjectURL(file);
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => { URL.revokeObjectURL(url); res(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Rasm formati qo'llab-quvvatlanmaydi")); };
+      img.src = url;
     });
+  }
+  function drawTo(img, max) {
+    const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+    const ctx = c.getContext("2d"); ctx.imageSmoothingQuality = "high";
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  }
+  function encode(c, type, q) {
+    return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Rasmni o'qib bo'lmadi"))), type, q));
   }
 
   // =============== CATEGORIES ===============
@@ -1562,7 +1591,7 @@
   function bcRead() { const t = $("bcText"); if (t) S.bc[`text_${S.bc.tab}`] = t.value; const k = $("bcBtn"); if (k) S.bc.with_button = k.checked; }
   async function bcSaveDraft() {
     bcRead(); const b = S.bc;
-    if (b.file) { b.image_url = await uploadImage(b.file); b.file = null; }
+    if (b.file) { b.image_url = await uploadImage(b.file, false); b.file = null; }
     const row = { text_uz: b.text_uz.trim(), text_ru: b.text_ru.trim() || null, text_en: b.text_en.trim() || null, image_url: b.image_url || null,
       with_button: b.with_button, langs: b.langs.length === 3 ? null : b.langs, created_by: S.session.user.id };
     const cur = b.draftId && S.broadcasts.find((x) => x.id === b.draftId && (x.status || "draft") === "draft");
