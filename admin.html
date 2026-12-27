@@ -9,6 +9,7 @@
 <link rel="apple-touch-icon" href="assets/remmy-logo.png">
 <title>Admin — Remmy Shop</title>
 <script src="config.js"></script>
+<script src="search.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
@@ -31,7 +32,7 @@
     font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
   a { color: var(--primary); text-decoration: none; }
   button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
-  input, select, textarea { font: inherit; color: var(--text); }
+  input, select, textarea { font: inherit; color: var(--text); caret-color: var(--text); }
   svg { display: block; }
   .hidden { display: none !important; }
 
@@ -742,9 +743,11 @@
   // =============== ORDERS ===============
   function ordersList() {
     const q = S.oQ.trim().toLowerCase().replace(/^#/, "");
-    const list = S.orders.filter((o) => (S.oFilter === "all" || o.status === S.oFilter) &&
-      (!q || String(o.id) === q || (o.customer_name || "").toLowerCase().includes(q) || (o.phone || "").includes(q) ||
-        (o.order_items || []).some((i) => itemCode(i).toLowerCase() === q || i.name.toLowerCase().includes(q))));
+    const inTab = S.orders.filter((o) => S.oFilter === "all" || o.status === S.oFilter);
+    let list = !q ? inTab : inTab.filter((o) => String(o.id) === q || RemmySearch.personMatches(q, [o.customer_name], o.phone) ||
+      (o.order_items || []).some((i) => itemCode(i).toLowerCase() === q || i.name.toLowerCase().includes(q)));
+    // Aynan topilmasa, tovar nomi boshqacha yozilgan bo'lishi mumkin ("krassovka")
+    if (q && !list.length) { const ids = new Set(findProducts(S.products, q).map((p) => p.id)); list = inTab.filter((o) => (o.order_items || []).some((i) => ids.has(i.product_id))); }
     return list.length ? `<div class="orders">${list.slice(0, 200).map(orderCard).join("")}</div>` : `<div class="card empty"><div class="e">🧾</div>Bu bo'limda buyurtma yo'q</div>`;
   }
   function pOrders() {
@@ -935,8 +938,14 @@
     : `<input class="qinp ${p.stock === 0 ? "zero" : ""}" inputmode="numeric" data-q="stock:${p.id}" value="${p.stock ?? ""}" placeholder="∞" title="Bo'sh = cheklanmagan">`;
   const selBar = () => S.pSel ? `<div class="selbar"><b>${S.pSel.size} ta tanlandi</b><button class="btn sm" data-pselall>Hammasini tanlash</button>
       <button class="btn sm del" data-pseldel ${S.pSel.size ? "" : "disabled"}>${I.trash}O'chirish</button></div>` : "";
-  const shownProducts = () => { const q = S.pQ.trim().toLowerCase(), pf = P_FILTERS.find((x) => x[0] === S.pF)[2];
-    return S.products.filter((p) => inCat(p) && pf(p) && (!q || [p.name, p.name_ru, p.name_en, pcode(p.id)].some((s) => s && s.toLowerCase().includes(q)))); };
+  // Do'kondagi qidiruv bilan bir xil (search.js). Kod yoki raqami yozilsa ("R012", "12"), o'sha tovar birinchi chiqadi
+  function findProducts(list, q) {
+    const found = RemmySearch.create({ products: S.products, categories: S.cats, variants: S.variants })(list, q);
+    const m = q.trim().match(/^[r#]?0*(\d+)$/i), exact = m && list.find((p) => p.id === Number(m[1]));
+    return exact ? [exact, ...found.filter((p) => p !== exact)] : found;
+  }
+  const shownProducts = () => { const pf = P_FILTERS.find((x) => x[0] === S.pF)[2];
+    return findProducts(S.products.filter((p) => inCat(p) && pf(p)), S.pQ); };
   // Buyurtmalarda bor tovar o'chirilmaydi, faqat yashiriladi: eski buyurtma rasmi va foyda hisobi saqlanib qoladi
   async function deleteProducts(ids) {
     const list = S.products.filter((p) => ids.includes(p.id)); if (!list.length) return false;
@@ -1839,11 +1848,12 @@
     S.orders.forEach((o) => { if (o.status === "cancelled") return; const s = (stats[o.tg_user_id] = stats[o.tg_user_id] || { n: 0, v: 0 }); s.n++; s.v += Number(o.total); });
     return stats;
   }
+  const findCustomers = (q) => S.customers.filter((c) => !q || RemmySearch.personMatches(q, [c.name, c.username], c.phone));
   function pCustomers() {
     const q = S.cuQ.trim().toLowerCase();
     const stats = custStats();
     const done = S.customers.filter((c) => c.step === "done");
-    const list = S.customers.filter((c) => !q || (c.name || "").toLowerCase().includes(q) || (c.phone || "").includes(q) || (c.username || "").toLowerCase().includes(q));
+    const list = findCustomers(q);
     const byLang = ["uz", "ru"].map((l) => [l, done.filter((c) => c.lang === l).length]);
     return `
       <div class="tiles">
@@ -1857,7 +1867,7 @@
   }
   function customersList(list, stats) {
     if (!list) { const q = S.cuQ.trim().toLowerCase(); stats = custStats();
-      list = S.customers.filter((c) => !q || (c.name || "").toLowerCase().includes(q) || (c.phone || "").includes(q) || (c.username || "").toLowerCase().includes(q)); }
+      list = findCustomers(q); }
     return `${list.length ? `<div class="list">${list.slice(0, 300).map((c) => { const s = stats[c.tg_id];
         return `<div class="li" style="${c.step === "done" ? "" : "opacity:.6"}"><div class="avatar">${esc((c.name || "?").charAt(0).toUpperCase())}</div>
           <div class="tx"><b>${esc(c.name || "—")} <span style="font-weight:500">${LANGF[c.lang] || ""}</span></b>
@@ -1896,10 +1906,12 @@
 
   // =============== EVENTS ===============
   function go(p) { if (p === "more") return moreSheet(); S.page = p; S.pSel = null; render(); window.scrollTo(0, 0); }
+  let qT;
   function afterRender() {
     if (S.page === "dash" && S.loaded) drawRevChart();
     if (S.page === "finance" && S.loaded) drawFinChart();
-    const bindQ = (id, key, fn) => { const i = $(id); if (i) i.oninput = () => { S[key] = i.value; $("listArea").innerHTML = fn(); }; };
+    const bindQ = (id, key, fn) => { const i = $(id); if (i) i.oninput = () => { S[key] = i.value; clearTimeout(qT); qT = setTimeout(() => { if (i.isConnected) $("listArea").innerHTML = fn(); }, 150); };
+      if (i) i.onkeydown = (e) => { if (e.key === "Enter") i.blur(); }; };
     bindQ("oQ", "oQ", ordersList); bindQ("pQ", "pQ", productsList); bindQ("cuQ", "cuQ", () => customersList());
     const pc = $("pCat"); if (pc) pc.onchange = () => { S.pCat = pc.value; refreshProducts(); };
   }
