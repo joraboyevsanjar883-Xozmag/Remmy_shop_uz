@@ -9,8 +9,10 @@
 <title>Remmy Shop</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="config.js"></script>
+<script src="search.js"></script>
 <style>
   :root {
+    color-scheme: light;
     --primary: #d63384;
     --primary-dark: #b52a6d;
     --primary-soft: #fdeaf2;
@@ -34,7 +36,8 @@
   body { min-height: 100vh; padding-bottom: calc(var(--tabbar) + var(--safe-b) + 8px); overscroll-behavior-y: none; }
   body.no-tabbar { padding-bottom: calc(84px + var(--safe-b)); }
   button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
-  input, textarea { font: inherit; color: var(--text); }
+  /* Telegram kursorni o'z mavzusi rangida (oq) chizmasin */
+  input, textarea { font: inherit; color: var(--text); caret-color: #000; }
   svg { display: block; }
   .hidden { display: none !important; }
   .view { animation: fadein .18s ease; }
@@ -158,6 +161,10 @@
   .tab.active { color: var(--primary); }
   .tab .bdg { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
     background: var(--sale); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; border: 2px solid #fff; }
+
+  /* Qidiruvda yozilayotganda menyu o'rnida, klaviatura ustida turadi */
+  .kbbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 46; background: #fff; border-top: 1px solid var(--line); padding: 7px 12px; }
+  .kbbar button { width: 100%; height: 48px; border-radius: 12px; background: var(--primary); color: #fff; font-size: 16px; font-weight: 700; }
 
   /* ---------------- Action bar (bottom) ---------------- */
   .actionbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; background: #fff; border-top: 1px solid var(--line);
@@ -316,6 +323,7 @@
 <div id="app"></div>
 <nav class="tabbar" id="tabbar"></nav>
 <div id="actionbar" class="actionbar hidden"></div>
+<div id="kbBar" class="kbbar hidden"><button type="button" id="kbDone"></button></div>
 
 <script>
 (() => {
@@ -372,7 +380,7 @@
       ok_s: "Operatorimiz tez orada siz bilan bog'lanadi. Holatini «Buyurtmalar» bo'limida kuzating.", continue: "Xaridni davom ettirish",
       orders: "Buyurtmalarim", no_orders_t: "Buyurtmalar yo'q", no_orders: "Birinchi buyurtmangizni bering — u shu yerda ko'rinadi",
       fav: "Saralanganlar", no_fav_t: "Saralanganlar bo'sh", no_fav: "Yoqqan mahsulotlardagi ♡ belgisini bosing — ular shu yerda saqlanadi",
-      nothing_t: "Hech narsa topilmadi", nothing: "So'rovni o'zgartirib ko'ring yoki boshqa turkumni tanlang",
+      kb_done: "Tayyor", nothing_t: "Hech narsa topilmadi", nothing: "So'rovni o'zgartirib ko'ring yoki boshqa turkumni tanlang",
       load_err: "Ma'lumotlarni yuklab bo'lmadi. Internetni tekshirib, qayta oching.",
       in_stock: "Sotuvda bor", stock_n: "Omborda: {n} {u}", only: "Omborda faqat {n} {u} bor", per: "1 {u} uchun",
       code: "Kod", about: "Mahsulot haqida", similar: "O'xshash mahsulotlar", in_cart: "Savatda", go_cart: "Savatga o'tish",
@@ -404,7 +412,7 @@
       ok_s: "Оператор скоро свяжется с вами. Статус — в разделе «Заказы».", continue: "Продолжить покупки",
       orders: "Мои заказы", no_orders_t: "Заказов нет", no_orders: "Оформите первый заказ — он появится здесь",
       fav: "Избранное", no_fav_t: "В избранном пусто", no_fav: "Нажимайте ♡ на понравившихся товарах — они сохранятся здесь",
-      nothing_t: "Ничего не найдено", nothing: "Измените запрос или выберите другую категорию",
+      kb_done: "Готово", nothing_t: "Ничего не найдено", nothing: "Измените запрос или выберите другую категорию",
       load_err: "Не удалось загрузить данные. Проверьте интернет и откройте снова.",
       in_stock: "В наличии", stock_n: "На складе: {n} {u}", only: "В наличии только {n} {u}", per: "за 1 {u}",
       code: "Код", about: "О товаре", similar: "Похожие товары", in_cart: "В корзине", go_cart: "Перейти в корзину",
@@ -621,14 +629,17 @@
     return a;
   }
 
+  // ================= QIDIRUV (search.js) =================
+  let finder, finderFor;
+  function searchProducts(list, text) {
+    if (finderFor !== S.products) { finderFor = S.products; finder = RemmySearch.create(S); }
+    return finder(list, text);
+  }
+
   // ================= SAHIFALAR =================
   function homeBody() {
-    const q = S.q.trim().toLowerCase();
-    const catMatch = q ? S.categories.filter((c) => [c.name, c.name_ru, c.name_en].some((s) => s && s.toLowerCase().includes(q))).map((c) => c.id) : [];
-    const match = (p) => !q || catMatch.includes(p.category_id) ||
-      [p.name, p.name_ru, p.name_en, p.description, "R" + String(p.id).padStart(3, "0")].some((s) => s && s.toLowerCase().includes(q)) ||
-      variantsOf(p.id).some((v) => [v.name, v.name_ru, v.name_en].some((s) => s && s.toLowerCase().includes(q)));
-    const list = sortList(S.products.filter((p) => (!S.cat || p.category_id == S.cat) && match(p)));
+    const q = S.q.trim();
+    const list = sortList(searchProducts(S.products.filter((p) => !S.cat || p.category_id == S.cat), q));
     const cat = S.categories.find((c) => c.id == S.cat);
     const showBanners = !q && !S.cat && S.banners.length;
 
@@ -681,6 +692,7 @@
     if ($("cats")) $("cats").scrollLeft = cl;
     setupHome(true);
     const x = $("qClear"); if (x) x.classList.toggle("hidden", !S.q);
+    syncKbBar();
   }
 
   function viewFav() {
@@ -848,7 +860,16 @@
 
   // ================= CHIZISH =================
   const TABS = ["home", "fav", "cart", "orders"];
+  // Faqat sensorli ekranda: kompyuterda klaviatura chiqmaydi
+  function syncKbBar() {
+    const a = document.activeElement, on = !!a && a.id === "q" && matchMedia("(pointer: coarse)").matches;
+    $("kbBar").classList.toggle("hidden", !on);
+    const cnt = on && S.q.trim() && document.querySelector("#homeBody .cnt");
+    $("kbDone").textContent = T("kb_done") + (cnt && Number(cnt.textContent) ? ` (${cnt.textContent})` : "");
+  }
+
   function renderTabbar() {
+    syncKbBar();
     const n = cartCount();
     const show = TABS.includes(S.view);
     $("tabbar").classList.toggle("hidden", !show);
@@ -1123,6 +1144,20 @@
   document.addEventListener("input", (e) => {
     if (e.target.id === "q") { clearTimeout(qT); const v = e.target.value; qT = setTimeout(() => { S.q = v; refreshHomeBody(); }, 150); }
   });
+
+  // ---- Qidiruv klaviaturasini yopish: "Tayyor", klaviaturadagi qidiruv tugmasi yoki natijalarni surish ----
+  function closeSearchKeyboard() {
+    const q = $("q"); if (!q || document.activeElement !== q) return;
+    clearTimeout(qT);
+    if (S.q !== q.value) { S.q = q.value; refreshHomeBody(); }
+    q.blur();
+  }
+  document.addEventListener("focusin", syncKbBar);
+  document.addEventListener("focusout", () => setTimeout(syncKbBar));
+  $("kbDone").addEventListener("pointerdown", (e) => e.preventDefault());   // bosilguncha fokus ketib, tugma yo'qolib qolmasin
+  $("kbDone").addEventListener("click", closeSearchKeyboard);
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.target.id === "q") closeSearchKeyboard(); });
+  document.addEventListener("touchmove", (e) => { if (e.target.closest && e.target.closest("#homeBody .grid")) closeSearchKeyboard(); }, { passive: true });
 
   // ================= TELEGRAM =================
   if (tg) {
