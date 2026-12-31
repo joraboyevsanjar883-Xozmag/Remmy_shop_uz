@@ -170,6 +170,8 @@
   .order .items { font-size: 13px; }
   .order .items div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; color: var(--text-2); }
   .order .items div span:last-child { white-space: nowrap; color: var(--text); font-weight: 600; }
+  .order .dfee { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); margin: 4px 0 8px; }
+  .order .dfee .inp { flex: 1; min-width: 0; height: 38px; text-align: right; font-weight: 600; }
   .order .tot { display: flex; justify-content: space-between; font-weight: 800; font-size: 15px; border-top: 1px solid var(--line); padding-top: 10px; }
   .order .acts { display: flex; gap: 8px; margin-top: auto; }
   .order .acts .btn { flex: 1; }
@@ -503,7 +505,7 @@
     }
     render();
     await loadAll();
-    setInterval(() => { if (!document.hidden) loadOrders(true); }, 30000);
+    setInterval(() => { if (!document.hidden && !document.activeElement?.matches("[data-dfee], [data-set]")) loadOrders(true); }, 30000); // yozilayotgan narx o'chib ketmasin
   }
   function showLogin() {
     root.innerHTML = `<div class="auth"><form class="auth-card" id="lf">
@@ -802,8 +804,9 @@
         ${o.lat != null && o.lng != null ? `<div class="maps"><a class="btn sm" href="https://yandex.uz/maps/?pt=${o.lng},${o.lat}&z=17&l=map" target="_blank" rel="noopener">${I.pin}Yandex xarita</a>
           <a class="btn sm" href="https://maps.google.com/?q=${o.lat},${o.lng}" target="_blank" rel="noopener">${I.pin}Google xarita</a></div>` : ""}</div>
       <div>${(o.order_items || []).map((i) => orderItem(o, i)).join("")}</div>
-      ${Number(o.delivery_fee) ? `<div class="items"><div><span>🚚 Yetkazib berish</span><span>${som(o.delivery_fee)}</span></div></div>` : ""}
-      <div class="tot"><span>Jami</span><span>${som(o.total)}</span></div>
+      ${o.delivery_type === "delivery" && o.status !== "cancelled" ? `<label class="dfee"><span>🚚 Dostavka narxi</span><input class="inp" data-dfee="${o.id}" inputmode="numeric" value="${Number(o.delivery_fee) ? num(o.delivery_fee) : ""}" placeholder="kelishilgan narx"><span>so'm</span></label>`
+        : Number(o.delivery_fee) ? `<div class="items"><div><span>🚚 Yetkazib berish</span><span>${som(o.delivery_fee)}</span></div></div>` : ""}
+      <div class="tot"><span>${o.delivery_type === "delivery" && !Number(o.delivery_fee) ? "Jami (dostavkasiz)" : "Jami"}</span><span>${som(o.total)}</span></div>
       <div class="acts">
         ${nx ? `<button class="btn pri sm" data-setstatus="${o.id}:${nx[0]}">${nx[1]}</button>` : ""}
         <select class="inp" data-status="${o.id}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === o.status ? "selected" : ""}>${v}</option>`).join("")}</select>
@@ -838,6 +841,18 @@
       if (p.data) S.products = p.data; if (v.data) S.variants = v.data;
       render(true);
     }
+  }
+
+  // Mijoz bilan kelishilgan dostavka narxi: jami summaga va Moliyaga qo'shiladi
+  async function setDeliveryFee(id, value) {
+    const o = S.orders.find((x) => x.id === id); if (!o) return;
+    const fee = Number(String(value).replace(/\D/g, "")) || 0, prev = Number(o.delivery_fee) || 0;
+    if (fee === prev) return render(true);
+    const goods = o.subtotal != null ? Number(o.subtotal) : Number(o.total) - prev;
+    const { data, error } = await sb.from("orders").update({ delivery_fee: fee, total: goods + fee }).eq("id", id).select("delivery_fee, total").maybeSingle();
+    if (error || !data) { render(true); return toast("Saqlab bo'lmadi" + (error ? ": " + error.message : "")); }
+    o.delivery_fee = data.delivery_fee; o.total = data.total; render(true);
+    toast(fee ? `#${id}: dostavka ${som(fee)}, jami ${som(o.total)}` : `#${id}: dostavka narxi olib tashlandi`);
   }
 
   // ---- buyurtmalarni o'chirish ----
@@ -1799,15 +1814,16 @@
   }
   function pSettings() {
     if (!S.has.settings) return `<div class="notice">Sozlamalar uchun Supabase SQL Editor'da <code>supabase/migrations/004_settings.sql</code> faylini ishga tushiring, so'ng sahifani yangilang.</div>`;
-    const x = S.set;
+    const x = S.set, hasMax = "delivery_max" in x; // 012 ishga tushirilmagan bo'lsa eski bitta narx qoladi
     return `<div class="dash-grid" style="align-items:start">
       <div class="card"><h3>💬 Texnik yordam</h3><div class="sub">Mijozlar Mini App'dagi «Texnik yordam» tugmasini bosganda shu akkauntga yozadi</div>
         <label class="lb">Telegram username</label><input class="inp" data-set="support_tg" value="${esc(x.support_tg || "")}" placeholder="@remmy_support">
         <label class="lb">Telefon (ixtiyoriy — bo'sh bo'lsa ko'rsatilmaydi)</label><input class="inp" data-set="phone" inputmode="tel" value="${esc(x.phone || "")}" placeholder="+998 90 123 45 67">
       </div>
-      <div class="card"><h3>🚚 Yetkazib berish va buyurtma</h3><div class="sub">Yetkazib berish narxi buyurtma summasiga avtomatik qo'shiladi</div>
+      <div class="card"><h3>🚚 Yetkazib berish va buyurtma</h3><div class="sub">${hasMax ? "«Gacha» to'ldirilsa, mijoz «40 000 so'mgacha» deb ko'radi va dostavka jami summaga qo'shilmaydi: aniq narxni o'zingiz km ga qarab aytasiz. «Bir xil narx» esa jami summaga o'zi qo'shiladi. Bittasini to'ldiring" : "Yetkazib berish narxi buyurtma summasiga avtomatik qo'shiladi. «40 000 so'mgacha» deb yozish uchun Supabase SQL Editor'da <code>supabase/migrations/012_delivery_max.sql</code> faylini ishga tushiring, so'ng sahifani yangilang"}</div>
         <div class="grid2">
-          <div><label class="lb">Yetkazib berish narxi, so'm</label><input class="inp" data-set="delivery_fee" inputmode="numeric" value="${num(x.delivery_fee || 0)}"></div>
+          ${hasMax ? `<div><label class="lb">Yetkazib berish, gacha (so'm)</label><input class="inp" data-set="delivery_max" inputmode="numeric" value="${Number(x.delivery_max) ? num(x.delivery_max) : ""}" placeholder="masalan 40 000"></div>` : ""}
+          <div><label class="lb">${hasMax ? "yoki bir xil narx (so'm)" : "Yetkazib berish narxi, so'm"}</label><input class="inp" data-set="delivery_fee" inputmode="numeric" value="${num(x.delivery_fee || 0)}"></div>
           <div><label class="lb">Minimal buyurtma, so'm</label><input class="inp" data-set="min_order" inputmode="numeric" value="${num(x.min_order || 0)}"></div>
         </div>
         ${tri("delivery_note", "Yetkazib berish hududi / izoh", "Yetkazib berish hududi")}
@@ -1830,10 +1846,11 @@
     document.querySelectorAll("[data-set]").forEach((el) => {
       const [k, l] = el.dataset.set.split("."); const v = el.value.trim();
       if (l) { row[k] = row[k] || {}; if (v) row[k][l] = v; }
-      else if (k === "delivery_fee" || k === "min_order") row[k] = Number(v.replace(/\D/g, "")) || 0;
+      else if (["delivery_fee", "delivery_max", "min_order"].includes(k)) row[k] = Number(v.replace(/\D/g, "")) || 0;
       else row[k] = v || null;
     });
     ["work_hours", "delivery_note", "payment_info", "address"].forEach((k) => { if (row[k] && !Object.keys(row[k]).length) row[k] = null; });
+    if (row.delivery_max && row.delivery_fee) return toast("Dostavka uchun bittasini to'ldiring: «gacha» yoki bir xil narx (ikkinchisi 0 bo'lsin)");
     if (row.support_tg) row.support_tg = row.support_tg.replace(/^https?:\/\/t\.me\//, "").replace(/^@/, "");
     const btn = $("saveSettings"); btn.disabled = true; btn.textContent = "Saqlanmoqda...";
     const { data, error } = await sb.from("settings").upsert(row).select().single();
@@ -1989,6 +2006,7 @@
     if (t.id === "bcImg" && t.files[0]) { bcRead(); S.bc.file = t.files[0]; S.bc.image_url = ""; return render(true); }
     if (t.id === "bcBtn") { bcRead(); return render(true); }
     if (t.dataset.status) return setStatus(+t.dataset.status, t.value);
+    if (t.dataset.dfee) return setDeliveryFee(+t.dataset.dfee, t.value);
     if (t.dataset.active) {
       const id = +t.dataset.active, v = t.checked;
       if (v && noPrice(S.products.find((p) => p.id === id))) { t.checked = false; return toast(NO_PRICE_MSG); }
@@ -1997,7 +2015,7 @@
       S.products.find((p) => p.id === id).is_active = v; toast(v ? "Sotuvga chiqarildi" : "Yashirildi"); render(true);
     }
   });
-  root.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.q) e.target.blur(); });
+  root.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.target.dataset.q || e.target.dataset.dfee)) e.target.blur(); });
   root.addEventListener("focusout", (e) => { if (e.target.dataset && e.target.dataset.q) quickSave(e.target); });
   root.addEventListener("focusin", (e) => { if (((e.target.dataset || {}).q || "").startsWith("price:")) { const v = e.target.value.replace(/\s/g, ""); e.target.value = v === "0" ? "" : v; } });
 

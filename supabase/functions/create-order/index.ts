@@ -65,13 +65,16 @@ Deno.serve(async (req) => {
     .map((r: any, i: number) => `${i + 1}) ${r.code ? `<b>${esc(r.code)}</b> ` : ""}${esc(r.name)} — ${r.qty} ${esc(r.unit ?? "")} × ${som(r.price)}`)
     .join("\n");
 
+  // Yetkaziladi, lekin dostavka narxi hali jamiga kirmagan (uni operator aytadi)
+  const noDeliv = c.delivery_type !== "pickup" && !Number(data.delivery_fee);
+
   const who = user.username ? `@${esc(user.username)}` : `<a href="tg://user?id=${user.id}">${esc(user.first_name)}</a>`;
 
   await sendMessage(
     ADMIN_CHAT_ID,
     `🛒 <b>Yangi buyurtma #${orderId}</b>\n\n${lines}\n\n` +
       (Number(data.delivery_fee) ? `🚚 Yetkazib berish: ${som(data.delivery_fee)}\n` : "") +
-      `<b>Jami: ${som(data.total)}</b>\n\n` +
+      `<b>${t("uz", noDeliv ? "total_nod" : "total")}: ${som(data.total)}</b>\n\n` +
       `👤 ${esc(c.name)} (${who})\n📞 ${esc(phone)}\n` +
       (c.delivery_type === "pickup" ? "🏪 O'zi olib ketadi\n" : (String(c.address ?? "").trim() ? `📍 ${esc(c.address)}\n` : "")) +
       (hasLoc ? `🗺 <a href="https://yandex.uz/maps/?pt=${lng},${lat}&amp;z=17&amp;l=map">Yandex xarita</a> · <a href="https://maps.google.com/?q=${lat},${lng}">Google xarita</a>\n` : "") +
@@ -87,7 +90,8 @@ Deno.serve(async (req) => {
 
   await sendMessage(
     user.id,
-    t(lang, "order_ok", { shop: esc(SHOP_NAME), id: orderId, total: som(data.total, lang) }),
+    t(lang, "order_ok", { shop: esc(SHOP_NAME), id: orderId, total: som(data.total, lang),
+      total_label: t(lang, noDeliv ? "total_nod" : "total"), deliv: noDeliv ? "\n" + t(lang, "deliv_later") : "" }),
   );
 
   return json({ ok: true, order_id: orderId, total: data.total });

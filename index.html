@@ -372,8 +372,9 @@
       cart: "Savat", cart_empty_t: "Savatda hozircha mahsulot yo'q", cart_empty: "Bosh sahifadagi to'plamlardan boshlang yoki kerakli mahsulotni qidiruv orqali toping",
       to_shop: "Xaridni boshlash", clear: "Tozalash", your_order: "Buyurtmangiz", goods: "Mahsulotlar ({n})", discount: "Chegirma",
       total: "Jami", to_checkout: "Rasmiylashtirish", checkout: "Rasmiylashtirish", how: "Qabul qilish usuli",
+      deliv_km: "Dostavka narxi masofaga (km) qarab. Aniq narxni operator siz bilan gaplashganda aytadi.", total_nod: "Jami (dostavkasiz)",
       delivery: "Yetkazib berish", delivery_s: "Kuryer orqali", pickup: "Olib ketish", pickup_s: "Do'kondan",
-      contact: "Qabul qiluvchi", name: "Ism", phone: "Telefon raqam", address: "Manzil", address_ph: "Tuman, ko'cha, uy, mo'ljal",
+      contact: "Qabul qiluvchi", name: "Ism", phone: "Telefon raqam", address: "Manzil", up_to: "{s}gacha", address_ph: "Tuman, ko'cha, uy, mo'ljal",
       comment: "Izoh", comment_ph: "Masalan: soat 18:00 dan keyin", pickup_addr: "Do'kon manzili: {a}",
       pay_note: "To'lov — qabul qilishda naqd yoki karta orqali. Yetkazib berish narxi operator bilan kelishiladi.",
       order_btn: "Buyurtma berish", sending: "Yuborilmoqda...", ok_t: "Buyurtma #{id} qabul qilindi!",
@@ -404,8 +405,9 @@
       cart: "Корзина", cart_empty_t: "В корзине пока нет товаров", cart_empty: "Начните с подборок на главной или найдите нужный товар через поиск",
       to_shop: "Начать покупки", clear: "Очистить", your_order: "Ваш заказ", goods: "Товары ({n})", discount: "Скидка",
       total: "Итого", to_checkout: "Оформить", checkout: "Оформление", how: "Способ получения",
+      deliv_km: "Стоимость доставки зависит от расстояния (км). Точную цену оператор назовёт при разговоре.", total_nod: "Итого (без доставки)",
       delivery: "Доставка", delivery_s: "Курьером", pickup: "Самовывоз", pickup_s: "Из магазина",
-      contact: "Получатель", name: "Имя", phone: "Номер телефона", address: "Адрес", address_ph: "Район, улица, дом, ориентир",
+      contact: "Получатель", name: "Имя", phone: "Номер телефона", address: "Адрес", up_to: "до {s}", address_ph: "Район, улица, дом, ориентир",
       comment: "Комментарий", comment_ph: "Например: после 18:00", pickup_addr: "Адрес магазина: {a}",
       pay_note: "Оплата при получении — наличными или картой. Стоимость доставки согласовывается с оператором.",
       order_btn: "Оформить заказ", sending: "Отправка...", ok_t: "Заказ #{id} принят!",
@@ -724,7 +726,7 @@
           <div class="line"><span>${esc(T("goods", { n: cartCount() }))}</span><span>${fmt(cartOld())}</span></div>
           ${disc > 0 ? `<div class="line"><span>${esc(T("discount"))}</span><span class="disc">−${fmt(disc)}</span></div>` : ""}
           <div class="line total"><span>${esc(T("total"))}</span><span>${fmt(cartTotal())}</span></div>
-          ${Number(S.set.delivery_fee) ? `<div class="note" style="margin-top:8px">🚚 ${esc(T("deliv_t"))}: ${fmt(S.set.delivery_fee)}${setL("delivery_note") ? " · " + esc(setL("delivery_note")) : ""}</div>` : ""}
+          ${deliveryText() ? `<div class="note" style="margin-top:8px">🚚 ${esc(T("deliv_t"))}: ${esc(deliveryText())}${setL("delivery_note") ? " · " + esc(setL("delivery_note")) : ""}</div>` : ""}
           ${minOrder() && cartTotal() < minOrder() ? `<div class="err">${esc(T("min_order", { s: fmt(minOrder()) }))} · ${esc(T("min_left", { s: fmt(minOrder() - cartTotal()) }))}</div>` : ""}
         </div>
       </div>`;
@@ -736,9 +738,9 @@
       <div class="pad">
         <div class="panel"><h3>${esc(T("how"))}</h3>
           ${hasPickup() ? `<div class="seg" id="seg">
-            <button data-v="delivery" class="${S.delivery === "delivery" ? "active" : ""}"><b>🚚 ${esc(T("delivery"))}</b><small>${Number(S.set.delivery_fee) ? esc(fmt(S.set.delivery_fee)) : esc(T("delivery_s"))}</small></button>
+            <button data-v="delivery" class="${S.delivery === "delivery" ? "active" : ""}"><b>🚚 ${esc(T("delivery"))}</b><small>${esc(deliveryText() || T("delivery_s"))}</small></button>
             <button data-v="pickup" class="${S.delivery === "pickup" ? "active" : ""}"><b>🏪 ${esc(T("pickup"))}</b><small>${esc(T("pickup_s"))}</small></button>
-          </div>` : `<div class="note">🚚 ${esc(T("delivery"))}${Number(S.set.delivery_fee) ? " · " + esc(fmt(S.set.delivery_fee)) : ""}${setL("delivery_note") ? " · " + esc(setL("delivery_note")) : ""}</div>`}
+          </div>` : `<div class="note">🚚 ${esc(T("delivery"))}${deliveryText() ? " · " + esc(deliveryText()) : ""}${setL("delivery_note") ? " · " + esc(setL("delivery_note")) : ""}</div>`}
           ${S.delivery === "delivery"
             ? `${locBlock()}<label for="fAddr">${esc(T("address"))}</label><textarea id="fAddr" class="field" placeholder="${esc(T(S.loc ? "address_ph_loc" : "address_ph"))}">${esc(f.address)}</textarea>`
             : `<div class="note" style="margin-top:12px">📍 ${esc(T("pickup_addr", { a: setL("address") }))}</div>`}
@@ -752,8 +754,9 @@
         <div class="panel"><h3>${esc(T("your_order"))}</h3>
           <div class="line"><span>${esc(T("goods", { n: cartCount() }))}</span><span>${fmt(cartOld())}</span></div>
           ${cartOld() > cartTotal() ? `<div class="line"><span>${esc(T("discount"))}</span><span class="disc">−${fmt(cartOld() - cartTotal())}</span></div>` : ""}
-          ${S.delivery === "delivery" ? `<div class="line"><span>${esc(T("deliv_t"))}</span><span>${deliveryFee() ? fmt(deliveryFee()) : "—"}</span></div>` : ""}
-          <div class="line total"><span>${esc(T("total"))}</span><span>${fmt(cartTotal() + deliveryFee())}</span></div>
+          ${S.delivery === "delivery" ? `<div class="line"><span>${esc(T("deliv_t"))}</span><span>${esc(deliveryText() || "—")}</span></div>` : ""}
+          <div class="line total"><span>${esc(T(noDeliv(S.delivery, deliveryFee()) ? "total_nod" : "total"))}</span><span>${fmt(cartTotal() + deliveryFee())}</span></div>
+          ${S.delivery === "delivery" && deliveryUpTo() ? `<div class="note" style="margin-top:10px">🚚 ${esc(T("deliv_km"))}</div>` : ""}
           <div class="note" style="margin-top:10px">${esc(setL("payment_info") ? T("pay_t") + ": " + setL("payment_info") : T("pay_note"))}</div>
         </div>
       </div>`;
@@ -812,7 +815,8 @@
         <div class="meta">${new Date(o.created_at).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })} · ${esc(T("pcs", { n: its.reduce((s, i) => s + i.qty, 0) }))}</div>
         <div class="thumbs">${thumbs}</div>
         <div class="items">${its.map((i) => `${esc(i.name)} × ${i.qty}`).join(", ")}</div>
-        <div class="ot"><span>${esc(T("total"))}</span><span>${fmt(o.total)}</span></div>
+        ${Number(o.delivery_fee) ? `<div class="items">🚚 ${esc(T("deliv_t"))}: ${fmt(o.delivery_fee)}</div>` : ""}
+        <div class="ot"><span>${esc(T(noDeliv(o.delivery_type, o.delivery_fee) ? "total_nod" : "total"))}</span><span>${fmt(o.total)}</span></div>
       </div>`;
     }).join("");
   }
@@ -820,7 +824,13 @@
   function setL(k) { const v = S.set[k]; if (!v) return ""; return typeof v === "string" ? v : (v[S.lang] || v.uz || ""); }
   const minOrder = () => Number(S.set.min_order) || 0;
   const hasPickup = () => !!setL("address");
-  const deliveryFee = () => (S.delivery === "delivery" ? Number(S.set.delivery_fee) || 0 : 0);
+  const deliveryFee = () => (S.delivery === "delivery" && !deliveryUpTo() ? Number(S.set.delivery_fee) || 0 : 0);
+  // "40 000 so'mgacha" narx: jami summaga qo'shilmaydi, aniq narxni operator km ga qarab aytadi
+  const deliveryUpTo = () => Number(S.set.delivery_max) > 0;
+  const deliveryText = () => deliveryUpTo() ? T("up_to", { s: fmt(S.set.delivery_max) })
+    : Number(S.set.delivery_fee) ? fmt(S.set.delivery_fee) : "";
+  // Yetkaziladigan, lekin dostavka narxi jamiga kirmagan buyurtma: "Jami (dostavkasiz)" deb yoziladi
+  const noDeliv = (type, fee) => type === "delivery" && !Number(fee);
   const supportUrl = () => { const u = (S.set.support_tg || "").trim().replace(/^@/, "").replace(/^https?:\/\/t\.me\//, ""); return u ? "https://t.me/" + u : ""; };
   const supportBtn = (style = "") => supportUrl() ? `<a class="btn-add" style="height:46px;text-decoration:none;background:var(--primary-soft);color:var(--primary);${style}" href="${esc(supportUrl())}" target="_blank" rel="noopener">${I.send}${esc(T("support"))}</a>` : "";
   function viewInfo() {
@@ -828,8 +838,7 @@
     const addr = setL("address");
     const map = S.set.map_url || (addr ? "https://yandex.uz/maps/?text=" + encodeURIComponent(addr) : "");
     const row = (ic, t, v, extra = "") => v ? `<div class="irow"><div class="iic">${ic}</div><div style="flex:1;min-width:0"><div class="it">${esc(t)}</div><div class="iv">${esc(v)}</div>${extra}</div></div>` : "";
-    const fee = Number(S.set.delivery_fee) || 0;
-    const delivTxt = [fee ? fmt(fee) : "", setL("delivery_note")].filter(Boolean).join(" · ");
+    const delivTxt = [deliveryText(), setL("delivery_note")].filter(Boolean).join(" · ");
     const terms = row(I.clock, T("hours_t"), setL("work_hours")) + row(I.truck, T("deliv_t"), delivTxt)
       + row(I.card, T("pay_t"), setL("payment_info")) + (minOrder() ? row(I.box, T("min_t"), fmt(minOrder())) : "");
     return `<div class="page-head"><button class="back" data-back>${I.back}</button><h1>${esc(T("about_shop"))}</h1></div>
@@ -888,7 +897,7 @@
       html = `<div class="sum"><small>${esc(T("total"))}</small><b>${fmt(cartTotal())}</b></div><button class="main" data-go="checkout" ${blocked ? "disabled" : ""}>${esc(T("to_checkout"))}</button>`;
       above = true;
     } else if (S.view === "checkout") {
-      html = `<div class="sum"><small>${esc(T("total"))}</small><b>${fmt(cartTotal() + deliveryFee())}</b></div><button class="main" id="submitBtn" ${S.sending ? "disabled" : ""}>${esc(S.sending ? T("sending") : T("order_btn"))}</button>`;
+      html = `<div class="sum"><small>${esc(T(noDeliv(S.delivery, deliveryFee()) ? "total_nod" : "total"))}</small><b>${fmt(cartTotal() + deliveryFee())}</b></div><button class="main" id="submitBtn" ${S.sending ? "disabled" : ""}>${esc(S.sending ? T("sending") : T("order_btn"))}</button>`;
     } else if (S.view === "product") {
       const p = product(S.productId);
       if (p) {
@@ -1089,7 +1098,7 @@
         await new Promise((r) => setTimeout(r, 700));
         const orders = ls.get("remmy_demo_orders", []);
         res = { order_id: 1000 + orders.length + 1 };
-        orders.unshift({ id: res.order_id, total: cartTotal(), status: "new", created_at: new Date().toISOString(),
+        orders.unshift({ id: res.order_id, total: cartTotal() + deliveryFee(), delivery_type: S.delivery, delivery_fee: deliveryFee(), status: "new", created_at: new Date().toISOString(),
           order_items: cartItems().map(({ p, v, qty }) => ({ product_id: p.id, variant_id: v ? v.id : null, name: loc(p, "name") + (v ? " — " + loc(v, "name") : ""), price: priceOf(p, v), qty })) });
         ls.set("remmy_demo_orders", orders);
       } else {
@@ -1194,9 +1203,9 @@
       { id: 2, title: "Yumshoq va qulay", title_ru: "Мягко и удобно", subtitle: "Har kungi kiyimlar", subtitle_ru: "Одежда на каждый день", bg_color: "#ff8fab", category_id: 1 },
       { id: 3, title: "Yangi mavsum", title_ru: "Новый сезон", subtitle: "O‘lcham va ranglar tanlovi", subtitle_ru: "Выбор размеров и цветов", bg_color: "#8e6bbf", category_id: 2 },
     ];
-    const set = { support_tg: "", delivery_fee: 0, min_order: 0,
+    const set = { support_tg: "", delivery_fee: 0, delivery_max: 40000, min_order: 0,
       work_hours: { uz: "Har kuni 08:00 – 22:00", ru: "Ежедневно 08:00 – 22:00" },
-      delivery_note: { uz: "", ru: "" },
+      delivery_note: { uz: "Faqat Toshkent shahri bo'ylab", ru: "Только по городу Ташкент" },
       payment_info: { uz: "Istalgan usulda — operator siz bilan bog'langanda kelishiladi", ru: "Любым способом — согласуется с оператором при звонке" } };
     const variants = [
       { id: 1, product_id: 2, name: "2 yosh (92)", name_ru: "2 года (92)", price: null, stock: 5 },
