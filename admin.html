@@ -935,6 +935,7 @@
         <select class="inp" id="pCat" style="width:auto;min-width:170px"><option value="">Barcha kategoriyalar</option>${S.cats.map((c) => `<option value="${c.id}" ${S.pCat == c.id ? "selected" : ""}>${esc(c.icon || "")} ${esc(c.name)}</option>`).join("")}</select>
       </div>
       <div class="pbar"><div class="chips" id="pChips">${prodChips()}</div>
+        <button class="btn sm" data-alloff ${S.products.some((p) => p.is_active) ? "" : "disabled"}>Hammasini sotuvdan olish</button>
         <button class="btn sm ${S.pSel ? "pri" : ""}" data-pselmode>${S.pSel ? "Tanlashni tugatish" : "Tanlash"}</button>
         <div class="seg"><button data-pview="cards" class="${S.pView === "cards" ? "active" : ""}">Rasmli</button><button data-pview="list" class="${S.pView === "list" ? "active" : ""}">Ro'yxat</button></div></div>
       <div id="listArea">${productsList()}</div><div id="selBar">${selBar()}</div>`;
@@ -997,6 +998,22 @@
     }
     toast([del.length && `${del.length} ta o'chirildi`, hide.length && `${hide.length} ta yashirildi`].filter(Boolean).join(", "));
     return true;
+  }
+  // Faqat "Sotuvda" belgisini o'chiradi: tovar, narx, qoldiq va rasmlar joyida qoladi
+  async function hideAllProducts(btn) {
+    const ids = S.products.filter((p) => p.is_active).map((p) => p.id); if (!ids.length) return;
+    if (!confirm(`Do'kondagi hamma sotuvdagi tovar — ${ids.length} ta — sotuvdan olinadi va mijozlarga ko'rinmaydi.\n\nTovarlar o'chirilmaydi, narxi va qoldig'i saqlanadi. Keyin har birini "Sotuvda" tugmasi bilan qayta yoqasiz.\n\nDavom etilsinmi?`)) return;
+    btn.disabled = true; btn.textContent = "Bajarilmoqda...";
+    let n = 0, err = null;
+    for (let i = 0; i < ids.length && !err; i += 100) { // manzil uzunligi cheklangan, shuning uchun bo'laklab
+      const part = ids.slice(i, i + 100);
+      const { data, error } = await sb.from("products").update({ is_active: false }).in("id", part).select("id");
+      if (error) { err = error; break; }
+      const done = new Set(data.map((x) => x.id)); n += done.size;
+      S.products.forEach((p) => { if (done.has(p.id)) p.is_active = false; });
+    }
+    toast(err || n < ids.length ? `Hammasi bajarilmadi: ${ids.length} tadan ${n} tasi sotuvdan olindi${err ? ". " + err.message : ""}` : `${n} ta tovar sotuvdan olindi`);
+    render(true);
   }
   const productCard = (p) => `<div class="pcard ${S.pSel && S.pSel.has(p.id) ? "sel" : ""}" data-pcard="${p.id}">
       <button class="pc-img" data-photo="${p.id}" title="Rasmni kattalashtirish">${thumb(p)}<span class="pc-tag ${soldOut(p) ? "out" : ""}">${pState(p)}</span></button>
@@ -1948,6 +1965,7 @@
     if ((el = e.target.closest("[data-editexp]"))) return expenseDrawer(S.expenses.find((x) => x.id == el.dataset.editexp));
     if ((el = e.target.closest("[data-photo]"))) return openPhoto(el.dataset.photo);
     if ((el = e.target.closest("[data-pdel]"))) { if (await deleteProducts([+el.dataset.pdel])) render(true); return; }
+    if ((el = e.target.closest("[data-alloff]"))) return hideAllProducts(el);
     if (e.target.closest("[data-pselmode]")) { S.pSel = S.pSel ? null : new Set(); return render(true); }
     if (e.target.closest("[data-pselall]")) { shownProducts().forEach((p) => S.pSel.add(p.id)); return render(true); }
     if (e.target.closest("[data-pseldel]")) { if (await deleteProducts([...S.pSel])) { S.pSel = null; render(true); } return; }
